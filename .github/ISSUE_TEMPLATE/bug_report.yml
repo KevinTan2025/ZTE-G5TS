@@ -1,0 +1,38 @@
+name: 问题反馈
+description: 功能不能用，或者结果不对
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 请先去掉口令、IMEI、ICCID、IMSI、电话号码、短信内容和公网 IP。
+  - type: input
+    id: version
+    attributes:
+      label: 后台版本
+      description: 在“系统”页可以看到
+      placeholder: 2.1.5
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: 固件版本
+      placeholder: CDGI_MY_G5TSV1.0.0B05
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么操作的，看到了什么
+      description: 页面上的提示请原样写下来，也可以贴截图
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 应该是什么样
+  - type: textarea
+    id: report
+    attributes:
+      label: 验证报告
+      description: 运行 python3 tools/verify.py（只读），贴上有关的几行

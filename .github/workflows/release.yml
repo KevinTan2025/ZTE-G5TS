@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: 打包
+        run: |
+          version=$(tests/check_version.sh "$GITHUB_REF_NAME")
+          name="zte-g5ts-panel-$version"
+          git archive --prefix="$name/" -o "$name.tar.gz" HEAD panel tools docs README.md CHANGELOG.md LICENSE SECURITY.md
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          awk -v v="$version" '/^## \[/ { on = index($0, "## [" v "]") == 1; next } /^\[[0-9]/ { on = 0 } on' CHANGELOG.md > notes.md
+      - name: 发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md zte-g5ts-panel-*.tar.gz*

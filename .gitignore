@@ -7,3 +7,7 @@ token
 # 路由器备份，里面有口令和 WiFi 密码
 G5TS-backups/
 g5ts-*.tar.gz
+# 真机验证报告：已脱敏，但有基站信息
+reports/
+# 只在本机用的交接笔记，有本机路径
+docs/HANDOUT.md

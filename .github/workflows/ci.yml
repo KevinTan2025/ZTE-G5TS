@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: 语法和版本
+    runs-on: ubuntu-24.04 # 更新的系统镜像没有 Python 3.9
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9" # 工具承诺支持的最低版本
+      - run: perl -Mstrict -Mwarnings -c panel/advd.pl
+      - run: for f in panel/*.sh panel/zimei/*.sh tests/check_version.sh; do sh -n "$f"; done
+      - run: python -m compileall -q tools tests
+      - run: node tests/ui_logic.js
+      - run: tests/check_version.sh
+
+  test:
+    name: 模拟环境测试（${{ matrix.suite }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ui, verify, panel deploy] # 机器只有 2 核，界面和验证要分开跑，否则网页会等到超时
+    steps:
+      - uses: actions/checkout@v7
+      - run: tests/run.sh ${{ matrix.suite }}

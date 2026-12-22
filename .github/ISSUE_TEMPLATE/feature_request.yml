@@ -1,0 +1,15 @@
+name: 功能建议
+description: 希望加入的功能
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 想解决什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: 已知的接口或资料
+      description: 例如 ubus 方法、AT 命令，或者其他项目里的做法

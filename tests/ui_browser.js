@@ -4,7 +4,7 @@ const base = process.env.BASE, shots = process.env.SHOTS, tabs = ["home", "imei"
 const step = async (name, fn) => { const t = Date.now(); try { await fn(); console.log(`通过  ${name}  ${Date.now() - t}ms`); } catch (e) { console.log(`失败  ${name}\n${e.message.slice(0, 900)}`); process.exitCode = 1; } };
 (async () => {
   const browser = await chromium.launch(), errors = [];
-  const open = async (opt) => { const c = await browser.newContext({ viewport: { width: 1200, height: 900 }, ...opt }), p = await c.newPage(); p.setDefaultTimeout(9000); p.on("pageerror", e => errors.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/40[13]/.test(m.text())) errors.push(m.text()); }); p.on("dialog", d => { errors.push("弹窗 " + d.message()); d.dismiss(); }); return p; };
+  const open = async (opt) => { const c = await browser.newContext({ viewport: { width: 1200, height: 900 }, ...opt }), p = await c.newPage(); p.setDefaultTimeout(20000); p.on("pageerror", e => errors.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/40[13]/.test(m.text())) errors.push(m.text()); }); p.on("dialog", d => { errors.push("弹窗 " + d.message()); d.dismiss(); }); return p; };
   const login = async (p, url = base, pw = "test-Pass-123") => { await p.goto(url); await p.fill("#pw", pw); await p.click("#loginForm button"); await p.waitForSelector("#tiles .tile"); };
   // 只缩短“每 3 秒查一次”的轮询间隔，其他计时不变
   const fast = p => p.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms) => st(f, ms === 3000 ? 40 : ms); });

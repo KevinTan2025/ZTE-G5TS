@@ -9,16 +9,19 @@
 ![后端](https://img.shields.io/badge/后端-Perl_+_busybox-127369?style=flat-square)
 ![前端](https://img.shields.io/badge/前端-单个_HTML-bd2c5d?style=flat-square)
 ![依赖](https://img.shields.io/badge/外部依赖-无-176a8f?style=flat-square)
+[![许可](https://img.shields.io/badge/许可-MIT-6b5b95?style=flat-square)](LICENSE)
+[![CI](https://github.com/KevinTan2025/ZTE-G5TS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KevinTan2025/ZTE-G5TS/actions/workflows/ci.yml)
 
 **给已经拿到 root 的中兴 G5TS 用的网页后台**
 
-[安装](#-安装) · [真机验证](#-真机验证) · [功能对照表](docs/FEATURES.md) · [安全](#-安全)
+[安装](#-安装) · [真机验证](#-真机验证) · [功能对照表](docs/FEATURES.md) · [更新记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [安全](#-安全)
 
 </div>
 
+你好，我是 **Kevin Tan**。这是我给自己的中兴 G5TS 写的后台：看清信号和载波，锁频锁站，收发短信，再加上终端、AT 和定时任务这些高级功能。功能清单参考了 [UFI-TOOLS](https://github.com/kanoqwq/UFI-TOOLS)，接口按 G5TS 的 `ubus` 重新实现。
+
 > [!IMPORTANT]
-> **2.1 还没有在真机上完整验证。** 代码、界面、安装和换回都在模拟环境里测过，模拟的数据来自公开项目里的 G5TS 样本。
-> 真机支持哪些功能，以 [`tools/verify.py`](tools/verify.py) 跑出来的报告为准。
+> **只在一台 G5TS（固件 `CDGI_MY_G5TSV1.0.0B05`）上用过，还有功能没有在真机上验证。** 每一项的状态见[功能对照表](docs/FEATURES.md)，你的设备以 [`tools/verify.py`](tools/verify.py) 的报告为准。
 
 ## 🖼 预览
 
@@ -56,28 +59,33 @@
 | 锁小区 | 从当前小区和邻区里点选，或手动填写；2 分钟连不上由路由器自动解除，关掉网页也有效 |
 | 锁频段 | 4G、5G SA、5G NSA 分开勾选 |
 | 网络制式 | 自动、4G + 5G、NSA、仅 SA、仅 4G |
-| 运营商和 APN | 搜索并注册运营商；新增、切换、删除不需要密码的 APN |
+| 运营商和 APN | 搜索并注册运营商，搜索在路由器上进行，关掉网页也会做完；新增、切换、删除不需要密码的 APN |
 | 移动数据 | 开关、重新拨号、拨号方式、数据漫游。国际漫游时打开数据要再确认一次 |
 
-### 💬 短信与命令
+### 🔓 高级功能
+
+这些功能直接使用 root 权限或 modem 命令，请清楚后果再用。
 
 | 功能 | 说明 |
 |---|---|
-| 短信 | 收、发、标为已读、删除，中文和长短信都可以 |
-| AT 命令 | 常用查询有按钮，也可以自己输入 |
 | Root 终端 | 每条命令单独执行，会记住当前目录，超时自动终止 |
-
-### 🧰 系统与自动化
-
-| 功能 | 说明 |
-|---|---|
+| AT 命令 | 常用查询有按钮，也可以自己输入 |
 | 固定 TTL | IPv4 和 IPv6 一起设置，路由器重启后仍然有效 |
 | 定时任务 | 按星期和时间重启、重拨、切换制式、开关 WiFi 或执行命令 |
 | 自启脚本 | 开机后以 root 执行一次 |
+| 自定义 IMEI | 输入 15 位 IMEI（Luhn 校验），写入 modem，开机自动重放。**修改 IMEI 在很多地方违法，请只用于你拥有或获准操作的设备** |
+
+### 💬 短信
+
+收、发、标为已读、删除，中文和长短信都可以。
+
+### 🧰 系统
+
+| 功能 | 说明 |
+|---|---|
 | 流量 | 本月用量、上限提醒、清零日、校准 |
 | 设备与 WiFi | 在线和离线设备、改名、分频段开关 WiFi |
 | 内存和进程 | 内存用在哪、占用最多的进程、处理器温度；内存低于 24 MB 或可写分区超过 85% 时在首页提醒 |
-| 自定义 IMEI | 输入 15 位 IMEI（Luhn 校验），通过 `AT+CGSN=` 写入 modem，开机自动重放。**修改 IMEI 在很多地方违法，也可能让 modem 重启、短暂断网，请只用于你拥有或获准操作的设备** |
 | 其他 | 内网测速、夜间熄灯、日志、改口令、接口支持情况 |
 
 **所有写操作都会再读一遍设置。** 路由器说“成功”但设置没有变，页面会直接告诉你没有生效。固件里没有的接口，对应的按钮是灰的，或者不显示。
@@ -130,6 +138,7 @@ python3 tools/verify.py
 | `--sim` | 插卡后测信号、收短信、锁基站。**数据漫游开着就拒绝运行**，全程不碰数据和漫游开关 | 锁基站时会短暂断开 |
 | `--write` | 每项改一次、读回、恢复 | 一般不会 |
 | `--write --disrupt` | 再加上换频段、换制式、锁小区、开关数据 | 会，几分钟 |
+| `--scan` | 搜索一次运营商 | 会，一到两分钟 |
 | `--sms-to 号码` | 真的发一条短信，运营商可能收费 | 不会 |
 
 正式版要加 `--port 2333`。报告写到 `reports/`，不含 IMEI、ICCID、IMSI、电话号码、短信内容、MAC 和 IP。
@@ -156,19 +165,18 @@ panel/ttl.sh           TTL 规则
 tools/deploy.py        备份、安装、换正式版、换回、还原、删除
 tools/verify.py        真机验证
 tests/                 模拟环境和自动测试
+docs/                  功能对照表、截图、字体许可
 ```
 
 ## 🧪 开发
 
-测试用模拟的 `ubus`、`uci`、`iptables` 跑真正的后端代码。需要 Python 3、Perl、Node、Playwright，以及带 `tcpsvd` 的 busybox（发行版自带的常常没有）。
+测试用模拟的 `ubus`、`uci`、`iptables` 跑真正的后端代码。装好 Docker 后运行：
 
 ```bash
-export BUSYBOX=/路径/busybox
+tests/run.sh
 ```
 
-```bash
-python3 tests/test_panel.py && python3 tests/test_deploy.py && python3 tests/test_verify.py && python3 tests/test_ui.py
-```
+稳定版在 `main`，每个版本都有 `v主版本.次版本.修订号` 的标签。分支、提交和发布的约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## ⚠️ 已知限制
 
@@ -180,9 +188,17 @@ python3 tests/test_panel.py && python3 tests/test_deploy.py && python3 tests/tes
 - AT 命令依赖旧版后台的实现，换正式版时会保留那个文件。
 - 需要账号密码的 APN 请在原厂后台设置。
 
+## 📜 免责声明
+
+这是个人项目，和中兴没有关系，也没有得到中兴的认可。取得 root、锁频锁站和修改 modem 设置可能让设备断网、失去保修，或违反当地法律和运营商条款。请只用在自己的设备上，并自行承担后果。
+
 ## 💖 致谢
 
 - [UFI-TOOLS](https://github.com/kanoqwq/UFI-TOOLS)（MIT）：功能清单的参考。它面向安卓和展锐平台，接口不同，这里没有使用它的代码。
 - [ebenhoeh80/zte-g5ts](https://github.com/ebenhoeh80/zte-g5ts)、[zte-cpe-rs](https://github.com/1zun4/zte-cpe-rs)、[zte-advanced-router-panel-ng](https://github.com/papatsonis/zte-advanced-router-panel-ng)：G5TS 接口资料，只参考了接口事实。
 - 界面风格参考 [kevin.moe](https://kevin.moe) 和 [moedove.com](https://moedove.com)，插画是为这个项目单独画的。
 - 标题字体 M PLUS Rounded 1c，使用 [SIL OFL 1.1](docs/licenses/OFL-MPLUSRounded1c.txt)。
+
+## 📄 许可
+
+代码使用 [MIT 许可证](LICENSE)，© 2026 Kevin Tan。标题字体按它自己的 OFL 1.1 许可。
