@@ -165,9 +165,9 @@ class T(unittest.TestCase):
         r = self.ok("ttl_off")
         self.assertEqual((r["v4"], r["v6"], r["conf"]), (None, None, None))
 
-    def test_at_goes_through_v1(self):
-        r = self.ok("at", cmd="AT+CSQ")
-        self.assertEqual(r["data"]["text"], "AT+CSQ\r\nOK")
+    def test_at(self):
+        self.assertEqual(self.ok("at", cmd="AT+CSQ")["data"], {"ok": 1, "text": "+CSQ: 20,99\n\nOK"})
+        self.assertIn(("AT+CSQ", 30000), self.p.at_got); self.assertEqual(self.ok("caps")["at"], 1)
 
     def test_imei_set_and_retry(self):
         old, new, other = "004999010640000", "490154203237518", "356938035643809"
@@ -317,7 +317,7 @@ class Fresh(unittest.TestCase):
             self.assertEqual(p.at_got, [("AT+COPS=?", 300000)])    # 真机搜了 96 秒，超时要给够
             sent = [c[2]["enable"] for c in p.state()["calls"] if c[1] == "set_wwaniface"]; self.assertEqual(sent, [0, 1])
             p.api("data_off"); r = search(); self.assertEqual((r["state"], r["data"], W()["enable"]), ("done", "", 0))    # 本来关着的数据不能打开
-            p.at_reply = "\r\n+CME ERROR: 30\r\n"; r = search(); self.assertEqual(r["state"], "fail"); self.assertIn("CME ERROR: 30", r["text"])
+            p.at_reply["AT+COPS=?"] = "\r\n+CME ERROR: 30\r\n"; r = search(); self.assertEqual(r["state"], "fail"); self.assertIn("CME ERROR: 30", r["text"])
             (p.tmp / "run/ops").write_text(f"run|{int(time.time()) - 900}||"); self.assertEqual(p.api("op_list")["state"], "lost"); self.assertEqual(p.api("at", cmd="AT")["ok"], 1)
             # 固件的“扫描邻区”调用一次，它自己的搜索就会坏到重启为止，所以这两个接口都不能用
             self.assertFalse({"nwinfo_scan_nbr", "nwinfo_manual_scan"} & {c[1] for c in p.state()["calls"]}); self.assertEqual((p.api("nbr_scan")["ok"], p.api("scan_start")["ok"]), (0, 0))
@@ -372,17 +372,23 @@ class Fresh(unittest.TestCase):
             r = [x.result() for x in (ex.submit(run, 23414, "630"), ex.submit(run, 23415, "112"), ex.submit(run, 23416, "112", free))]
         self.assertEqual(r, [("ok", "630,634080,78"), ("freed", "0,0,0"), ("gone", "0,0,0")])
 
-    def test_trial_mode_replays_nothing(self):
-        for trial in (True, False):
-            p = Panel(23395, trial=trial)
-            (p.etc / "ttl.conf").write_text("64\n")
-            (p.etc / "boot.sh").write_text(f"#!/bin/sh\ntouch {p.tmp}/booted\n"); (p.etc / "boot.sh").chmod(0o700)
-            try:
-                p.start(); time.sleep(1); p.login()
-                self.assertEqual((p.tmp / "booted").exists(), not trial)
-                self.assertEqual(p.api("ttl")["v4"], None if trial else 64)
-            finally:
-                p.stop()
+    def test_start_replays_settings(self):
+        p = Panel(23395)
+        (p.etc / "ttl.conf").write_text("64\n")
+        (p.etc / "boot.sh").write_text(f"#!/bin/sh\ntouch {p.tmp}/booted\n"); (p.etc / "boot.sh").chmod(0o700)
+        try:
+            p.start(); time.sleep(1); p.login()
+            self.assertTrue((p.tmp / "booted").exists())
+            self.assertEqual(p.api("ttl")["v4"], 64)
+        finally:
+            p.stop()
+
+    def test_at_without_atserver(self):
+        p = Panel(23419).start()
+        try:
+            os.unlink(p.env["ADV_AT_SOCK"]); p.login(); self.assertEqual((p.api("caps")["at"], p.api("at", cmd="AT")["error"]), (0, "找不到 atserver"))
+        finally:
+            p.stop()
 
 
 class Ui(unittest.TestCase):

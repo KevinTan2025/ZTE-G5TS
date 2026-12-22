@@ -10,10 +10,14 @@ if not BUSYBOX or "tcpsvd" not in subprocess.run([BUSYBOX, "--list"], capture_ou
 # 照 2026-12-23 真机的回复写的：有禁止的，有没有名字的，结尾还带着两段支持范围
 COPS = '\r\n+COPS: (2,"Demo","Demo","50219",11),(1,"Other","Other","50212",7),(3,"Nope","Nope","502153",7),(1,"","","502159",11),,(0-4),(0-2)\r\n\r\nOK\r\n'
 
+AT = {"AT+COPS=?": COPS, "AT+CSQ": "\r\n+CSQ: 20,99\r\n\r\nOK\r\n",
+      "AT+CGEQOSRDP": "\r\n+CGEQOSRDP: 1,9,0,0,0,0,150000,50000\r\n\r\nOK\r\n",
+      "AT+C5GQOSRDP": "\r\n+C5GQOSRDP: 1,8,0,0,0,0,500000,50000\r\n+C5GQOSRDP: 2,5\r\n\r\nOK\r\n"}
+
 
 class Panel:
-    def __init__(self, port, password="test-Pass-123", mode="", trial=False, lan_ip="127.0.0.1", **env):
-        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="adv2test"))
+    def __init__(self, port, password="test-Pass-123", mode="", lan_ip="127.0.0.1", **env):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="advtest"))
         self.port, self.token = port, ""
         self.base = f"http://{lan_ip}:{port}"
         self.etc, self.dir = self.tmp / "etc", self.tmp / "panel"
@@ -23,8 +27,6 @@ class Panel:
         f = self.dir / "advd.pl"
         f.write_text(f.read_text().replace("\n", "\nBEGIN { @INC = (sub { print STDERR qq(需要模块 $_[1]\\n); die }) }\n", 1))
         shutil.copy(ROOT / "panel/ttl.sh", self.etc / "ttl.sh")
-        (self.etc / "v1").mkdir()
-        shutil.copy(ROOT / "tests/fake_v1.pl", self.etc / "v1/advd.pl")
         self.zimei = self.tmp / "zimei"
         self.zimei.mkdir()
         shutil.copy(ROOT / "panel/zimei/apply.sh", self.zimei / "apply.sh")
@@ -32,8 +34,6 @@ class Panel:
         (self.zimei / "imei").write_text("004999010640000\n")
         (self.tmp / "state.json.imei").write_text("004999010640000\n")
         (self.etc / "password").write_text(password)
-        if trial:
-            (self.dir / "trial").touch()
         fake = str(ROOT / "tests/fakebin")
         (self.tmp / "bin").mkdir()
         (self.tmp / "bin/busybox").symlink_to(pathlib.Path(BUSYBOX).resolve())
@@ -41,7 +41,7 @@ class Panel:
                     "ADV_TMP": str(self.tmp / "run"), "ADV_PORT": str(port), "ADV_ZIMEI": str(self.zimei),
                     "ADV_ZIMEI_LOG": str(self.tmp / "zimei.log"), "FAKE_STATE": str(self.tmp / "state.json"),
                     "FAKE_MODE": mode, "FAKE_LAN_IP": lan_ip, "ADV_AT_SOCK": str(self.tmp / "at.sock"), "ADV_OPS_IDLE": "0", **env}
-        self.at_got, self.at_reply = [], COPS
+        self.at_got, self.at_reply = [], {**AT, **({"AT+CESQ": "\r\n+CESQ: 99,99,255,255,20,45\r\n\r\nOK\r\n"} if mode == "roam_zero" else {})}
 
     def _atserver(self, srv):
         """假的 atserver：16 字节的头加正文，和真机一样；搜索要花一点时间"""
@@ -52,9 +52,10 @@ class Panel:
                 return
             with c:
                 msg = c.recv(616, socket.MSG_WAITALL)
-                self.at_got.append((msg[16:16 + int.from_bytes(msg[:2], "little")].decode().strip(), int.from_bytes(msg[8:16], "little")))
-                time.sleep(1.5)
-                out = self.at_reply.encode()
+                cmd = msg[16:16 + int.from_bytes(msg[:2], "little")].decode().strip()
+                self.at_got.append((cmd, int.from_bytes(msg[8:16], "little")))
+                if cmd == "AT+COPS=?": time.sleep(1.5)
+                out = self.at_reply.get(cmd, "\r\nOK\r\n").encode()
                 c.sendall(len(out).to_bytes(2, "little") + bytes(14) + out)
 
     def start(self, **kw):

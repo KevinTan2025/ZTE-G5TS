@@ -1,11 +1,9 @@
 #!/bin/sh
-# G5TS 高级后台 v2 启动脚本。
-# 目录里有 trial 文件时是试用模式：端口 2334，不重放 TTL，不跑自启脚本和定时任务。
+# G5TS 高级后台启动脚本：重放 TTL、跑自启脚本、守护监听、每分钟触发定时任务。
 DIR=$(cd "$(dirname "$0")" && pwd)
 ETC=${ADV_ETC:-/etc/adv}
-TMP=${ADV_TMP:-/tmp/adv2}
-if [ -e "$DIR/trial" ]; then TRIAL=1; PORT=2334; else TRIAL=; PORT=2333; fi
-PORT=${ADV_PORT:-$PORT}
+TMP=${ADV_TMP:-/tmp/adv}
+PORT=${ADV_PORT:-2333}
 PIDFILE=$TMP/pid.$PORT
 export ADV_ETC=$ETC ADV_TMP=$TMP
 mkdir -p "$TMP" && chmod 700 "$TMP"
@@ -42,18 +40,17 @@ serve() {
 			# 开机时 br-lan 可能还没有地址：绑定失败就 5 秒后再试
 			kill -0 "$(cat "$PIDFILE.d")" 2>/dev/null || { ip=; sleep 5; n=$((n + 1)); [ $n -lt 60 ] && continue; }
 		fi
-		[ -z "$TRIAL" ] && "$DIR/advd.pl" --tick </dev/null >/dev/null 2>&1 &
+		"$DIR/advd.pl" --tick </dev/null >/dev/null 2>&1 &
 		s=$(date +%S)
 		sleep $((61 - ${s#0}))
 	done
 }
 
 stop
-if [ -z "$TRIAL" ]; then
-	v=$(sed -n 's/[^0-9]*\([0-9][0-9]*\).*/\1/p' "$ETC/ttl.conf" 2>/dev/null | head -n 1)
-	[ -n "$v" ] && [ -x "$ETC/ttl.sh" ] && "$ETC/ttl.sh" set "$v" >/dev/null 2>&1
-	[ -x "$ETC/boot.sh" ] && boot=1
-fi
+v=$(sed -n 's/[^0-9]*\([0-9][0-9]*\).*/\1/p' "$ETC/ttl.conf" 2>/dev/null | head -n 1)
+[ -n "$v" ] && [ -x "$ETC/ttl.sh" ] && "$ETC/ttl.sh" set "$v" >/dev/null 2>&1
+boot=
+[ -x "$ETC/boot.sh" ] && boot=1
 
 # 从 rootctl 启动时会继承 firewall reload 的 fd，其中有 procd_firewall.lock。
 # 不关掉它们，之后所有 firewall reload 都会卡在 flock 上，所以这段不能删。

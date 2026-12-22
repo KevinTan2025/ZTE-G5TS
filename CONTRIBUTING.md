@@ -77,7 +77,7 @@ tests/run.sh panel
 3. 打标签并推送，GitHub Actions 会先跑测试，再生成 Release、安装包和 SHA-256：
 
 ```bash
-git tag -a v2.1.5 -m "v2.1.5" && git push origin v2.1.5
+git tag -a v2.2.0 -m "v2.2.0" && git push origin v2.2.0
 ```
 
 发布过的标签不要移动。有问题就发新的修订号。

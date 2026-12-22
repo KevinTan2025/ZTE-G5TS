@@ -14,7 +14,7 @@
 | 功能 | UFI-TOOLS | 本项目 | 接口 | 状态 |
 |---|---|---|---|---|
 | 信号、载波、小区信息 | 有 | 有 | `zte_nwinfo_api.nwinfo_get_netinfo` | 真机用过 |
-| QCI、运营商限速 | — | 有，连上数据后显示 | `AT+CGEQOSRDP`、`AT+C5GQOSRDP`（经旧版 atserver） | 真机没有验证；要打开移动数据才有值 |
+| QCI、运营商限速 | — | 有，连上数据后显示 | `AT+CGEQOSRDP`、`AT+C5GQOSRDP` | 真机没有验证；要打开移动数据才有值 |
 | 锁 4G 频段 | 有 | 有 | `nwinfo_set_gwl_bandlock` | 真机用过（同值写回） |
 | 锁 5G SA 频段 | 有 | 有 | `nwinfo_set_sa_bandlock` | 真机用过（同值写回） |
 | 锁 5G NSA 频段 | 有 | 有 | `nwinfo_set_nrbandlock`，`nr5g_type=1` | 接口和参数名来自这台 G5TS 的 `ubus -v list`，`nr5g_type` 的取值还没有试过 |
@@ -30,7 +30,7 @@
 | APN 管理 | 有 | 只支持不需要密码的 | `zwrt_apn_object` | 有 G5TS 资料 |
 | 短信收发 | 有 | 有 | `zwrt_wms` | 发送在真机用过，发出去的能读出明文；接收还没有测到 |
 | 短信转发 | 有 | 没有做 | | |
-| AT 命令 | 有 | 有 | 旧版后台的 atserver 实现 | 真机用过 |
+| AT 命令 | 有 | 有 | 直接连固件的 atserver（`/tmp/AT_SERVER_MSG`） | 真机用过 |
 | 固定 TTL | 插件 | 有 | `iptables`、`ip6tables` | 真机用过 |
 | 流量统计、上限、清零日 | 有 | 有 | `zwrt_data.*_wwandst*` | 有 G5TS 资料 |
 | 校准流量 | 有 | 有 | `set_wwandst_calibmonth` | 同系列资料 |
@@ -42,7 +42,7 @@
 | Root 终端 | 有 | 有，默认口令也能用 | | 真机用过 |
 | 定时任务、自启脚本 | 有 | 有 | | 标准系统功能 |
 | 内网测速 | 有 | 有，上传分 4 条连接 | | 真机用过。单条上传约 380 Mbps，被一个处理器核心卡住；4 条约 590 到 760 Mbps |
-| 自定义 IMEI | — | 有，15 位 + Luhn 校验，开机自动重放 | `AT+CGSN=`、`/etc/zimei/apply.sh` | 2333 上真机用过；接口来自 2333 的自定义 IMEI 页 |
+| 自定义 IMEI | — | 有，15 位 + Luhn 校验，开机自动重放 | `AT+CGSN=`、`/etc/zimei/apply.sh` | 真机用过 |
 
 ## 没有做的
 

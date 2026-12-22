@@ -168,7 +168,7 @@ dialog{border:2px solid var(--line);border-radius:16px;background:var(--card);co
 </section>
 
 <section class="tab" id="t-sys">
-<div class="block"><h2>定时任务</h2><p class="note">按路由器时间执行，现在是 <b id="devTime" class="num">—</b>。国际漫游时，“打开数据”和“重新拨号”不会执行。<span id="trialNote" hidden>现在是试用模式，任务不会自动执行，只能点“立即执行”。</span></p><div class="scroll" id="taskList"></div>
+<div class="block"><h2>定时任务</h2><p class="note">按路由器时间执行，现在是 <b id="devTime" class="num">—</b>。国际漫游时，“打开数据”和“重新拨号”不会执行。</p><div class="scroll" id="taskList"></div>
 <div class="row"><label class="f">时间<input id="tkTime" type="time" value="04:30"></label><label class="f">动作<select id="tkAct"></select></label><label class="f" id="tkArgL">命令<input id="tkArg" autocapitalize="off" spellcheck="false"></label><label class="f" id="tkModeL">制式<select id="tkMode"></select></label></div><div class="bands" id="tkDow"></div><div class="row"><button class="pri" id="tkAdd">添加任务</button></div><details><summary class="note">执行记录</summary><pre id="tkLog"></pre></details></div>
 <div class="block"><h2>自启脚本</h2><p class="note">路由器开机后以 root 执行一次。留空保存就是删除。耗时的命令请放到后台运行。</p><textarea id="bootText" spellcheck="false" aria-label="自启脚本"></textarea><div class="row"><button class="pri" id="bootSave">保存</button></div></div>
 <div class="block"><h2>内存和进程</h2><p class="note" id="memNote">正在读取</p><div class="stack" id="memBar"></div><div class="keys" id="memKeys"></div><div class="scroll" id="memTop"></div><p class="note" id="memWait"></p><div class="row"><button id="memLoad">刷新</button></div></div>
@@ -299,7 +299,7 @@ const switches = (id, list) => { const el = $(id); if (!el.querySelector("[aria-
 const bars = v => { const g = grade(v), l = level(v); return h("span", { class: "sb " + (g ? g[0] : ""), role: "img", "aria-label": g ? `信号${g[1]}，${l} 格` : "没有信号", title: g ? `${v} dBm，${g[1]}` : "没有信号" }, [1, 2, 3, 4].map(i => h("i", { class: i <= l ? "on" : "" }))); };
 const rs = v => grade(v) ? [String(v), bars(v)] : "";
 
-let token = sessionStorage.getItem("adv2") || "";
+let token = sessionStorage.getItem("adv") || "";
 const S = { caps: null, net: {}, wan: {}, live: {}, sys: null, prev: null, hist: [], nbr: false, busy: false, again: false, tab: "home", dirty: {}, okAt: 0, n: 0, imei: "", imeiInfo: null };
 async function api(action, params = {}, ms = 30000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
@@ -387,7 +387,7 @@ const NT = { ENDC: "5G NSA", "LTE-NSA": "5G NSA", SA: "5G SA", LTE: "4G" }, netN
 // ---- 顶上的横幅：重启中、连不上、正在看守小区锁，按这个顺序只显示一条
 function bar() {
   const b = $("bar"), g = S.guard, show = (kind, text, btn) => { b.hidden = false; b.className = kind; fill(b, h("span", {}, text), btn); };
-  if (S.boot) show("warn", S.caps && S.caps.trial ? "路由器正在重启。现在是试用模式，重启后 2334 不会自己回来，要在电脑上重新安装。" : `路由器正在重启，已过 ${Math.round((Date.now() - S.boot) / 1000)} 秒。恢复后页面会自动刷新。`);
+  if (S.boot) show("warn", `路由器正在重启，已过 ${Math.round((Date.now() - S.boot) / 1000)} 秒。恢复后页面会自动刷新。`);
   else if (S.err) show("bad", S.err + (S.okAt ? `。页面上是 ${new Date(S.okAt).toTimeString().slice(0, 8)} 的数据，正在重试` : ""), h("button", { class: "sm", onclick: () => refresh(true) }, "立即重试"));
   else if (g && g.state === "run") show("", `正在等路由器连上 ${g.rat === "nr" ? "5G" : "4G"} PCI ${g.pci}，${g.left} 秒后还没连上就自动解除`, h("button", { class: "sm", onclick: e => unlock(e.target) }, "现在解除"));
   else b.hidden = true;
@@ -593,7 +593,7 @@ async function saveTasks() { const r = await api("tasks_save", { tasks: tasks.ma
 function bind() {
   const on = (id, fn) => $(id).addEventListener("click", e => fn(e.currentTarget)), T = [["home", "状态"], ["imei", "IMEI 自定义"], ["lock", "锁频锁站"], ["net", "网络"], ["sms", "短信"], ["dev", "设备"], ["data", "流量"], ["tool", "工具"], ["sys", "系统"]];
   $("tabs").append(...T.map(([k, name]) => h("button", { role: "tab", id: "tab-" + k, onclick: () => go(k) }, name)));
-  $("loginForm").addEventListener("submit", async e => { e.preventDefault(); const r = await api("login", { pw: $("pw").value }); if (!r.ok) { $("loginErr").textContent = r.error; return; } token = r.token; sessionStorage.setItem("adv2", token); $("pw").value = ""; start(); });
+  $("loginForm").addEventListener("submit", async e => { e.preventDefault(); const r = await api("login", { pw: $("pw").value }); if (!r.ok) { $("loginErr").textContent = r.error; return; } token = r.token; sessionStorage.setItem("adv", token); $("pw").value = ""; start(); });
   on("logout", async () => { await api("logout"); showLogin(""); }); $("rate").addEventListener("change", loop); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   // 用户动过的表单不再被读数覆盖，保存后恢复
   for (const [k, ids] of [["lim", ["limOn", "limGb", "limPct"]], ["clr", ["clrOn", "clrDay"]], ["boot", ["bootText"]]]) ids.forEach(i => $(i).addEventListener("input", () => { S.dirty[k] = true; }));
@@ -699,22 +699,22 @@ function bind() {
   on("bootSave", async () => { const r = await api("boot_save", { text: $("bootText").value }); if (r.ok) { S.dirty.boot = false; toast("已保存，下次开机执行"); } else oops(r.error); });
   on("memLoad", loadMem);
   on("reboot", async b => {
-    const t = S.caps.trial; if (!await ask("重启路由器？", "大约两分钟内没有网络。" + (t ? "现在是试用模式，重启后 2334 不会自己回来，要在电脑上重新安装。2333 不受影响。" : ""), "重启")) return;
+    if (!await ask("重启路由器？", "大约两分钟内没有网络。", "重启")) return;
     busy(b, true); const r = await api("reboot"); if (!r.ok) { busy(b, false); return oops("没有成功：" + r.error); }
-    S.boot = Date.now(); clearTimeout(timer); bar(); if (t) return;
+    S.boot = Date.now(); clearTimeout(timer); bar();
     for (let down = false; ; await wait(3000)) { bar(); let up = false; try { up = (await fetch("/", { cache: "no-store", signal: AbortSignal.timeout(2500) })).ok; } catch { } if (!up) down = true; else if (down) return location.reload(); }
   });
-  on("pwSet", async () => { const r = await api("passwd", { old: $("pwOld").value, new: $("pwNew").value }); if (r.ok) { $("pwOld").value = $("pwNew").value = ""; showLogin("口令已修改，请用新口令登录。2333 也用这个口令。"); } else oops(r.error); });
+  on("pwSet", async () => { const r = await api("passwd", { old: $("pwOld").value, new: $("pwNew").value }); if (r.ok) { $("pwOld").value = $("pwNew").value = ""; showLogin("口令已修改，请用新口令登录。"); } else oops(r.error); });
   document.querySelectorAll("[data-log]").forEach(b => b.addEventListener("click", async () => { const r = await api("log", { which: b.dataset.log }), o = $("logOut"); o.hidden = false; o.textContent = r.ok ? r.text || "没有内容" : r.error; o.scrollTop = o.scrollHeight; }));
 }
 function go(k) { if (S.tab !== k) S.dirty = { boot: S.dirty.boot }; S.tab = k; $("app").dataset.tab = k; $("tab-" + k).scrollIntoView({ block: "nearest", inline: "center" }); document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "t-" + k)); document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.id === "tab-" + k)); render(); if (LOAD[k]) LOAD[k](); }
-function showLogin(msg) { token = ""; sessionStorage.removeItem("adv2"); clearTimeout(timer); $("app").hidden = true; S.err = ""; $("login").style.display = "block"; $("loginErr").textContent = msg; $("pw").focus(); }
+function showLogin(msg) { token = ""; sessionStorage.removeItem("adv"); clearTimeout(timer); $("app").hidden = true; S.err = ""; $("login").style.display = "block"; $("loginErr").textContent = msg; $("pw").focus(); }
 async function start() {
   const c = await api("caps"); if (!c.ok) return token ? showLogin(c.error) : undefined;
   S.caps = c; $("login").style.display = "none"; $("app").hidden = false;
   gate("modeSet", "set_mode"); gate("cSet", "cell_nr"); gate("resetLocks", "reset_locks"); gate("dataRe", "data_set"); gate("dial", "data_conf"); gate("opAuto", "register_auto"); gate("apnAdd", "apn_add"); gate("apnAuto", "apn_mode_set"); gate("smsSend", "sms_send"); gate("smsDel", "sms_del"); gate("smsReadBtn", "sms_read"); gate("limSet", "limit_set"); gate("clrSet", "clearday_set"); gate("calSet", "calib_set"); gate("reboot", "reboot");
-  if (!c.at) { $("atSend").disabled = true; $("atOut").textContent = "找不到 v1 的 AT 实现，AT 命令不可用。"; } if (!c.ttl) $("ttlSet").disabled = true;
-  $("trialNote").hidden = !c.trial; if (!CH[0].draw) CH.forEach(x => { x.draw = chart($("charts"), ...x.c); });
+  if (!c.at) { $("atSend").disabled = true; $("atOut").textContent = "找不到固件的 atserver，AT 命令不可用。"; } if (!c.ttl) $("ttlSet").disabled = true;
+  if (!CH[0].draw) CH.forEach(x => { x.draw = chart($("charts"), ...x.c); });
   go(S.tab); const b = await batch(["sim", "version"]); S.sim = b.sim; S.ver = b.version; await refresh(true); loop(); watch();
 }
 const theme = t => { if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; localStorage.setItem("theme", t); document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeSet === t)); };

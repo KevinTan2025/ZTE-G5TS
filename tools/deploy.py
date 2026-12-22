@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""把 v2 后台装到 G5TS。在能连到路由器的电脑上运行，只用标准库。
+"""把高级后台装到 G5TS。在能连到路由器的电脑上运行，只用标准库。
 
+  install   安装或更新：装到 /etc/adv，端口 2333，开机自启；口令、TTL、任务和自启脚本保留
   backup    只备份：把 /etc/adv、/etc/rc.local 和原厂设置 /etc/config 存到这台电脑
-  trial     装到 /etc/adv2，端口 2334，与 v1 并存；路由器重启后不会自己启动
-  promote   用 v2 替换 /etc/adv 里的 v1（先备份到 /etc/adv.v1bak），端口 2333，开机自启
-  rollback  换回 v1
-  remove    停掉并删除试用版
   restore   用电脑上的备份（--from 文件）整个还原 /etc/adv
 
-trial 和 promote 会先自动备份到电脑，备份校验不对就不安装。备份里有后台口令和 WiFi 密码，
-默认放在 ~/G5TS-backups，不在代码仓库里，请不要发给别人。
+install 会先自动备份到电脑，备份校验不对就不安装；新后台打不开时自动换回原来的。
+备份里有后台口令和 WiFi 密码，默认放在 ~/G5TS-backups，不在代码仓库里，请不要发给别人。
 
-例：G5TS_PW=原厂后台密码 python3 tools/deploy.py trial --poc '/路径/zte-g5ts-poc'
+例：G5TS_PW=原厂后台密码 python3 tools/deploy.py install --poc '/路径/zte-g5ts-poc'
 
 --poc 是放 rootctl.py 的目录。每次结束都会执行 rootctl.py restore，并确认临时 root 入口已关闭。
 """
@@ -24,40 +21,43 @@ SRC = pathlib.Path(__file__).resolve().parent.parent / "panel"
 FILES = {"advd.pl": 0o700, "start.sh": 0o700, "ttl.sh": 0o700, "www/index.html": 0o600,
          "zimei/atprobe.pl": 0o755, "zimei/apply.sh": 0o755}
 
-# 脚本在 firewall reload 的上下文里执行，所以只做短操作，不等待、不联网
+MAX_WAIT = int(os.environ.get("DEPLOY_MAX_WAIT", 25))    # 等页面打开的秒数，自动测试用它缩短等待
+
+# 脚本在 firewall reload 的上下文里执行，所以只做短操作，不长时间等待、不联网
 HEAD = r"""
 R=%(root)s
+A=$R/etc/adv
+O=$R/etc/adv.old
 say() { echo "ADV2 $*"; }
-die() { say "ERROR $*"; exit 0; }
-# 停掉某个端口的守护循环和监听（v1 没有 pid 文件，按命令行找）
-stop_port() {
-	for f in "$R/tmp/adv2/pid.$1" "$R/tmp/adv2/pid.$1.d"; do
-		[ -s "$f" ] && kill "$(cat "$f")" 2>/dev/null
-		rm -f "$f"
+die() { say "ERROR $*"; [ -z "$N" ] || rm -rf "$N"; exit 0; }
+# 停掉守护循环和监听。没有 pid 文件的按命令行找
+stop_panel() {
+	for f in $R/tmp/adv/pid.2333 $R/tmp/adv/pid.2333.d; do
+		[ -s $f ] && kill "$(cat $f)" 2>/dev/null
+		rm -f $f
 	done
 	for c in /proc/[0-9]*/cmdline; do
-		tr '\0' ' ' <"$c" 2>/dev/null | grep -q "tcpsvd .* $1 $R/etc/adv2*/advd.pl" || continue
+		tr '\0' ' ' <"$c" 2>/dev/null | grep -q "tcpsvd .* 2333 $A/advd.pl" || continue
 		p=${c#/proc/}
 		kill "${p%%/cmdline}" 2>/dev/null
 	done
+	sleep 1
 }
-# 自定义 IMEI 的辅助脚本由 2333、2334 共用。旧版 2333 装过的设备上已经有了，不覆盖。
-# 只在缺少时补上，并在 rc.local 里加一段开机重放（和 2333 自定义 IMEI 用的同一段名字）。
-install_imei() {
-	[ -d "$N/zimei" ] || return 0
-	mkdir -p $R/etc/zimei || die "建不了 /etc/zimei"
-	for f in atprobe.pl apply.sh; do
-		[ -e $R/etc/zimei/$f ] && continue
-		cp "$N/zimei/$f" $R/etc/zimei/$f && chmod 755 $R/etc/zimei/$f || die "安装 IMEI 脚本失败"
-	done
-	if [ -f $R/etc/rc.local ] && ! grep -q 'ZIMEI_REAPPLY_START' $R/etc/rc.local; then
-		printf '\n# ZIMEI_REAPPLY_START\n[ -x /etc/zimei/apply.sh ] && /etc/zimei/apply.sh\n# ZIMEI_REAPPLY_END\n' >> $R/etc/rc.local
-	fi
+start_panel() { sh $A/start.sh </dev/null >/dev/null 2>&1 & }
+# 放回安装前的文件。原来没有后台时，结果就是没有后台
+put_back() {
+	rm -rf $A
+	[ ! -d $O ] || mv $O $A
+}
+# 在 rc.local 末尾加一段开机命令，已经有了就跳过
+at_boot() {
+	[ -f $R/etc/rc.local ] && ! grep -q "$1_START" $R/etc/rc.local || return 0
+	printf '\n# %%s_START\n[ -x %%s ] && %%s\n# %%s_END\n' "$1" "$2" "$2" "$1" >>$R/etc/rc.local
 }
 """
 
 UNPACK = r"""
-N=$R/etc/.adv2.new
+N=$R/etc/.adv.new
 rm -rf "$N"
 mkdir -p "$N/www" || die "建不了目录 $N"
 """
@@ -65,7 +65,7 @@ mkdir -p "$N/www" || die "建不了目录 $N"
 # 备份：只读。用 perl 打包，因为它一定存在。会话 token 不备份
 DUMP = r"""
 umask 077
-T=$R/tmp/.adv2b.$$
+T=$R/tmp/.advb.$$
 dump() {
 	n=$1; shift
 	perl -e '
@@ -92,70 +92,42 @@ dump() {
 	echo "ADV2B end"
 	rm -f $T $T.z
 }
-dump panel /etc/adv /etc/adv.v1bak /etc/rc.local
+dump panel /etc/adv /etc/adv.old /etc/rc.local
 dump config /etc/config
 say DONE
 """
 
-SWAP = {
-    "trial": r"""
-[ -s $R/etc/adv/password ] || die "没有找到 v1 的口令文件 /etc/adv/password"
-stop_port 2334
-[ -d $R/etc/adv2 ] && { [ -e $R/etc/adv2/trial ] || die "/etc/adv2 不是本工具建的，没有动它"; rm -rf $R/etc/adv2; }
-[ -x $R/etc/adv/ttl.sh ] || cp "$N/ttl.sh" $R/etc/adv/ttl.sh
-install_imei
-touch "$N/trial"
-mv "$N" $R/etc/adv2 || die "移动失败"
-sh $R/etc/adv2/start.sh
-say DONE
-""",
-    "promote": r"""
-A=$R/etc/adv
-B=$R/etc/adv.v1bak
-[ -s $A/password ] || die "没有找到 $A/password"
-if ! head -n 3 $A/advd.pl | grep -q "后台 v2"; then
-	[ -e $B ] && die "$B 已经存在，但 $A 里还是 v1，请先看清楚再处理"
-	cp -a $A $B.part && mv $B.part $B || die "备份失败，没有改动 v1"
-	mkdir -p $A/v1 && cp -p $A/advd.pl $A/v1/advd.pl || die "保存 v1 的 AT 实现失败"
-fi
-[ -x $A/ttl.sh ] || cp "$N/ttl.sh" $A/ttl.sh
-mkdir -p $A/www
-mv "$N/advd.pl" $A/advd.pl && mv "$N/start.sh" $A/start.sh && mv "$N/www/index.html" $A/www/index.html || die "替换失败，请运行 rollback"
-install_imei
-rm -rf "$N"
-stop_port 2333
-[ -e $R/etc/adv2/trial ] && { stop_port 2334; rm -rf $R/etc/adv2; }
-sh $A/start.sh
-say DONE
-""",
-    "rollback": r"""
-A=$R/etc/adv
-B=$R/etc/adv.v1bak
-[ -s $B/advd.pl ] && [ -s $B/start.sh ] || die "没有 v1 备份，没有改动"
-stop_port 2333
+STEPS = {
+    "install": r"""
+rm -rf $O
+[ ! -d $A ] || cp -a $A $O || { rm -rf $O; die "留不下原来的文件，没有改动"; }
+stop_panel
+mkdir -p $A/www $R/etc/zimei
 for f in advd.pl start.sh ttl.sh www/index.html; do
-	[ -e $B/$f ] && { cp -p $B/$f $A/$f.old && mv $A/$f.old $A/$f || die "恢复 $f 失败"; }
+	mv "$N/$f" $A/$f || { put_back; start_panel; die "写不进 $f，已放回原来的文件"; }
 done
-rm -rf $B $A/v1
-sh $A/start.sh </dev/null >/dev/null 2>&1 &
+# IMEI 的辅助脚本装在 /etc/zimei，已经有的不覆盖
+for f in atprobe.pl apply.sh; do
+	[ -e $R/etc/zimei/$f ] || mv "$N/zimei/$f" $R/etc/zimei/$f
+done
+[ -s $A/password ] || (umask 077; echo admin >$A/password)
+rm -rf "$N" $A/token
+at_boot ZIMEI_REAPPLY /etc/zimei/apply.sh
+at_boot ADV_PANEL /etc/adv/start.sh
+start_panel
 say DONE
 """,
     "restore": r"""
-A=$R/etc/adv
-O=$R/etc/adv.before-restore
-stop_port 2333
+stop_panel
 rm -rf $O
-[ -d $A ] && { mv $A $O || die "移不开现在的 $A，没有改动"; }
-mv "$N" $A || { mv $O $A; die "还原失败，已放回原来的文件"; }
-[ -d $R/etc/adv.v1bak ] && [ -d $O ] && mv $R/etc/adv.v1bak $O/
-sh $A/start.sh </dev/null >/dev/null 2>&1 &
+[ ! -d $A ] || mv $A $O || die "移不开现在的 $A，没有改动"
+mv "$N" $A || { put_back; start_panel; die "还原失败，已放回原来的文件"; }
+start_panel
 say DONE
 """,
-    "remove": r"""
-stop_port 2334
-[ -d $R/etc/adv2 ] && { [ -e $R/etc/adv2/trial ] || die "/etc/adv2 不是本工具建的，没有动它"; rm -rf $R/etc/adv2; }
-say DONE
-""",
+    # 下面两步由本工具自己接着执行：新的打得开就删掉旧文件，打不开就换回去
+    "finish": "rm -rf $O\nsay DONE\n",
+    "undo": "stop_panel\nput_back\n[ ! -d $A ] || start_panel\nsay DONE\n",
 }
 
 
@@ -164,7 +136,7 @@ def build(mode, root="", files=None):
     out = [HEAD % {"root": root}]
     if mode == "backup":
         return "".join(out + [DUMP]).lstrip()
-    if mode in ("trial", "promote", "restore"):
+    if mode in ("install", "restore"):
         out.append(UNPACK)
         for name, (perm, data) in (files or {n: (m, (SRC / n).read_bytes()) for n, m in FILES.items()}).items():
             if "/" in name:
@@ -175,7 +147,7 @@ def build(mode, root="", files=None):
             out.append(f"perl -ne 's/\\s//g; print pack(\"H*\", $_)' <<'EOF_ADV2' | gunzip -c >\"$N/{name}\"\n{lines}\nEOF_ADV2\n"
                        f"[ \"$(md5sum <\"$N/{name}\" | cut -c1-32)\" = {hashlib.md5(data).hexdigest()} ] || die \"{name} 传输后校验不符，没有改动\"\n"
                        f"chmod {perm:o} \"$N/{name}\"\n")
-    out.append(SWAP[mode])
+    out.append(STEPS[mode])
     return "".join(out).lstrip()
 
 
@@ -214,7 +186,10 @@ def save_backup(out, folder):
     try:
         items = read_dump(out, "panel")
         got = {p for t, _, _, p, d in items if t == "f" and d}
-        lost = {"/etc/adv/" + n for n in ("advd.pl", "start.sh", "password", "www/index.html")} - got
+        need = {"/etc/rc.local"}
+        if any(p == "/etc/adv" for _, _, _, p, _ in items):    # 第一次安装时还没有这个目录
+            need |= {"/etc/adv/" + n for n in ("advd.pl", "start.sh", "password", "www/index.html")}
+        lost = need - got
         if lost:
             raise ValueError("缺少 " + "，".join(sorted(lost)))
     except ValueError as e:
@@ -257,10 +232,11 @@ def load_backup(path):
     return files
 
 
-def wait_v2(port, want=True, tries=25):
-    p = Panel(port)
-    for _ in range(tries):
-        if p.is_v2() == want and (want or p.raw()[0]):
+def wait_panel(ours=True):
+    """等页面打开。ours=False 时，能打开就行，不管是哪个后台。"""
+    p = Panel()
+    for _ in range(MAX_WAIT):
+        if p.is_ours() if ours else p.raw()[0]:
             return p
         time.sleep(1)
     return None
@@ -299,7 +275,7 @@ def run(poc, mode, backup_dir=None, files=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["backup", *SWAP])
+    ap.add_argument("mode", choices=["install", "backup", "restore"])
     ap.add_argument("--poc", required=True, type=pathlib.Path, help="放 rootctl.py 的目录")
     ap.add_argument("--print-script", action="store_true", help="只打印要在路由器上执行的脚本，不连接路由器")
     ap.add_argument("--backup-dir", type=pathlib.Path, default=pathlib.Path.home() / "G5TS-backups", help="备份放在电脑的哪个目录，默认 ~/G5TS-backups")
@@ -314,21 +290,27 @@ def main():
         sys.exit(f"{a.poc} 里没有 rootctl.py")
     if not os.environ.get("G5TS_PW"):
         sys.exit("请先设置 G5TS_PW（原厂后台的登录密码），rootctl.py 要用")
-    pw = ask_password() if a.mode in ("trial", "promote") else ""
-    done, clean = run(a.poc, a.mode, a.backup_dir if a.mode in ("backup", "trial", "promote") else None, files)
+    pw = ask_password() if a.mode == "install" else ""
+    done, clean = run(a.poc, a.mode, None if a.mode == "restore" else a.backup_dir, files)
     if not done:
         sys.exit(1)
-    if a.mode in ("trial", "promote"):
-        port = 2334 if a.mode == "trial" else 2333
-        p = wait_v2(port)
-        login = p.login(pw) if p else {}
-        if not p and a.mode == "promote":
-            print("v2 没有启动，正在换回 v1")
-            back, clean = run(a.poc, "rollback")
-            sys.exit("已换回 v1" if back and wait_v2(2333, False) else "换回 v1 也没有成功，请重启路由器或手动检查")
-        if not p:
-            sys.exit(f"文件装好了，但 {port} 端口打不开。v1 没有受影响，可以运行 remove 删除试用版。")
-        print(f"已启动：http://{HOST}:{port}/")
+    if a.mode == "backup":
+        print("只做了备份，路由器上的文件没有改动")
+        sys.exit(0 if clean else 2)
+
+    p = wait_panel(ours=a.mode == "install")
+    if not p and a.mode == "restore":
+        sys.exit("文件已还原，但页面还没有打开，请过一会儿再看。还原前的文件留在路由器的 /etc/adv.old")
+    if not p:
+        print("新后台没有启动，正在换回安装前的文件")
+        back, _ = run(a.poc, "undo")
+        sys.exit("没有换回去，请用 restore 还原刚才的备份" if not back else
+                 "已换回安装前的文件，页面能打开" if wait_panel(ours=False) else "已换回安装前的文件，2333 上没有页面")
+    done, ok = run(a.poc, "finish")
+    clean = clean and ok
+    print(f"{'已启动' if a.mode == 'install' else '已还原'}：{p.base}/" + ("" if done else "。旧文件没有删掉，留在路由器的 /etc/adv.old"))
+    if a.mode == "install":
+        login = p.login(pw)
         if not login.get("ok"):
             sys.exit("页面能打开，但登录失败：" + login.get("error", ""))
         caps = p.api("caps")
@@ -336,18 +318,8 @@ def main():
             clean = False
             print("警告：路由器上的 firewall.include 或 wan_ping_enable 没有回到原始值，请再运行一次 rootctl.py restore")
         have = [c["have"] for c in caps.get("calls", {}).values()]
-        print(f"登录正常，固件支持 {sum(have)} / {len(have)} 个接口。接着运行 tools/verify.py 做完整检查。")
+        print(f"版本 {caps.get('version')}，登录正常，固件支持 {sum(have)} / {len(have)} 个接口。接着运行 tools/verify.py 做完整检查。")
         p.api("logout")
-    elif a.mode == "backup":
-        print("只做了备份，路由器上的文件没有改动")
-    elif a.mode == "restore":
-        p = Panel(2333)
-        up = any(p.raw()[0] or time.sleep(1) for _ in range(25))
-        print("已还原，2333 页面能打开。还原前的文件留在路由器的 /etc/adv.before-restore" if up else "文件已还原，但 2333 页面还没有打开，请过一会儿再看")
-    elif a.mode == "rollback":
-        print("v1 已恢复" if wait_v2(2333, False) else "v1 页面还没有打开，请过一会儿再看")
-    else:
-        print("试用版已删除")
     sys.exit(0 if clean else 2)
 
 

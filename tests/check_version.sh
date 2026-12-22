@@ -1,5 +1,5 @@
 #!/bin/sh
-# 后端的版本号要和 CHANGELOG 最上面的一致；带参数时还要和标签一致：tests/check_version.sh v2.1.5
+# 后端的版本号要和 CHANGELOG 最上面的一致；带参数时还要和标签一致：tests/check_version.sh v2.2.0
 cd "$(dirname "$0")/.." || exit 1
 code=$(sed -n "s/^my \$VERSION = '\(.*\)';.*/\1/p" panel/advd.pl)
 log=$(sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' CHANGELOG.md | head -n 1)

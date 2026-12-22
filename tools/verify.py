@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在真机上逐项验证 v2 后台，生成脱敏报告。在能连到路由器的电脑上运行，只用标准库。
+"""在真机上逐项验证高级后台，生成脱敏报告。在能连到路由器的电脑上运行，只用标准库。
 
   python3 tools/verify.py                      只读检查，不改任何设置
   python3 tools/verify.py --write              加上不断网的写入测试，每项测完恢复原值
@@ -7,14 +7,13 @@
   python3 tools/verify.py --sim                插卡后只测信号、短信和锁基站；数据漫游开着就拒绝运行，全程不碰数据和漫游开关
   可选：--wifi 开关一次 2.4G WiFi    --scan 搜索运营商    --sms-to 号码 真的发一条短信
 
-默认连试用版的 2334 端口，正式版加 --port 2333。
 报告里不含 IMEI、ICCID、IMSI、电话号码、短信内容、MAC 和 IP，写到当前目录的 reports/。
 """
 import argparse, json, os, pathlib, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from panel import HOST, Panel, ask_password
+from panel import HOST, PORT, Panel, ask_password
 
 MAX_WAIT = float(os.environ.get("VERIFY_MAX_WAIT", 600))    # 自动测试用它缩短等待
 OK, SAME, NO, BAD, SKIP = "通过", "同值写回通过", "固件没有", "失败", "没测"
@@ -129,7 +128,7 @@ class Run:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", type=int, default=2334)
+    ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--disrupt", action="store_true")
     ap.add_argument("--sim", action="store_true")
@@ -146,8 +145,8 @@ def main():
         sys.exit("已取消")
 
     p = Panel(a.port)
-    if not p.is_v2():
-        sys.exit(f"http://{HOST}:{a.port}/ 不是 v2 后台。先运行 tools/deploy.py trial，或用 --port 指定端口。")
+    if not p.is_ours():
+        sys.exit(f"http://{HOST}:{a.port}/ 不是高级后台，请先运行 tools/deploy.py install。")
     r = p.login(ask_password())
     if not r.get("ok"):
         sys.exit("登录失败：" + r.get("error", ""))
@@ -325,19 +324,19 @@ def main():
         R.test(G, "夜间熄灯", night)
         def apn():
             R.need("apn_add", "apn_manu", "apn_del")
-            mine = lambda: [x for x in (R.read("apn_manu").get("apnListArray") or []) if x.get("profilename") == "adv2test"]
-            return R.change(lambda: R.call("apn_add", profilename="adv2test", wanapn="adv2.test", pdpType=1), lambda: bool(mine()),
+            mine = lambda: [x for x in (R.read("apn_manu").get("apnListArray") or []) if x.get("profilename") == "advtest"]
+            return R.change(lambda: R.call("apn_add", profilename="advtest", wanapn="adv.test", pdpType=1), lambda: bool(mine()),
                             lambda: [R.call("apn_del", profileId=x["profileId"]) for x in mine()], lambda: not mine(), what="新增后列表里找不到")
         R.test(G, "新增和删除 APN（不启用）", apn)
         def tasks():
             old = "\n".join("|".join(t) for t in R.call("tasks")["tasks"])
-            line = "adv2test|0|04:30|0|sh|" + b"true".hex()
-            return R.change(lambda: R.call("tasks_save", tasks=(old + "\n" + line).strip()), lambda: any(t[0] == "adv2test" for t in R.call("tasks")["tasks"]) and R.call("task_run", act="sh", arg=b"true".hex()),
-                            lambda: R.call("tasks_save", tasks=old), lambda: not any(t[0] == "adv2test" for t in R.call("tasks")["tasks"]))
+            line = "advtest|0|04:30|0|sh|" + b"true".hex()
+            return R.change(lambda: R.call("tasks_save", tasks=(old + "\n" + line).strip()), lambda: any(t[0] == "advtest" for t in R.call("tasks")["tasks"]) and R.call("task_run", act="sh", arg=b"true".hex()),
+                            lambda: R.call("tasks_save", tasks=old), lambda: not any(t[0] == "advtest" for t in R.call("tasks")["tasks"]))
         R.test(G, "定时任务", tasks)
         def boot():
             old = R.call("boot")["text"]
-            new = old.rstrip("\n") + "\n# adv2test\n" if old else "#!/bin/sh\n# adv2test\n"
+            new = old.rstrip("\n") + "\n# advtest\n" if old else "#!/bin/sh\n# advtest\n"
             return R.change(lambda: R.call("boot_save", text=new), lambda: R.call("boot")["text"] == new, lambda: R.call("boot_save", text=old), lambda: R.call("boot")["text"] == old)
         R.test(G, "自启脚本（只写入，不执行）", boot)
         def term():

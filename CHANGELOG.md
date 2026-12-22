@@ -2,7 +2,7 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [2.1.5] - 2026-12-23
+## [2.2.0] - 2026-12-23
 
 ### 修复
 - **搜索运营商一直停在“正在搜索”。** 固件的 `nwinfo_scan_nbr`（扫描邻区）在这款芯片上什么都不做，却会留下一个重启才清掉的标志，之后固件自己的运营商搜索每次都直接返回。现在后台直接向模块发 `AT+COPS=?`，不用重启路由器。
@@ -13,6 +13,9 @@
 - 移动数据开着时，搜索前自动断开，搜完恢复；本来关着的不会打开。
 - 搜索期间拒绝 AT 命令和改网络设置，避免互相打断。
 - “扫描邻区”改成“刷新邻区”，只读取，不断网。
+- 安装只要一条命令：`tools/deploy.py install`，直接装在 2333 端口，开机自启；打不开时自动换回安装前的文件。`trial`、`promote`、`rollback`、`remove` 去掉了。
+- AT 命令直接连固件的 atserver，不再借用别的后台的文件。
+- 可以装到还没有后台的路由器上，初始口令是 `admin`。
 
 ### 工程
 - 加入 CI、发布流程、测试镜像、贡献指南和 Issue 模板。
@@ -38,10 +41,10 @@
 
 ### 新增
 - 按 G5TS 的 `ubus` 接口重新实现的后台：信号、锁频锁站、制式、APN、短信、流量、TTL、AT、终端、定时任务。
-- `tools/deploy.py`：安装前自动备份到电脑，试用、换正式版、换回、还原、删除。
+- `tools/deploy.py`：安装前自动备份到电脑，安装、还原。
 - `tools/verify.py`：在真机上逐项验证，改过的设置都会恢复。
 
-[2.1.5]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.4...v2.1.5
+[2.2.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.4...v2.2.0
 [2.1.4]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.3...v2.1.4
 [2.1.3]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.0.0...v2.1.3
 [2.0.0]: https://github.com/KevinTan2025/ZTE-G5TS/releases/tag/v2.0.0

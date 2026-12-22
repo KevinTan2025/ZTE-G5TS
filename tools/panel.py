@@ -1,12 +1,12 @@
 """后台的 HTTP 客户端，deploy.py 和 verify.py 共用。只用标准库。"""
 import getpass, json, os, urllib.error, urllib.parse, urllib.request
 
-HOST = os.environ.get("G5TS_HOST", "192.168.0.1")
+HOST, PORT = os.environ.get("G5TS_HOST", "192.168.0.1"), 2333
 _open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open    # 不走系统代理
 
 
 class Panel:
-    def __init__(self, port, host=HOST):
+    def __init__(self, port=PORT, host=HOST):
         self.base, self.token = f"http://{host}:{port}", ""
 
     def raw(self, path="/", data=None, headers=None, timeout=10):
@@ -25,7 +25,7 @@ class Panel:
         except ValueError:
             return {"ok": 0, "http": code, "error": "连不上后台：" + out.decode(errors="replace") if not code else "回复不是 JSON"}
 
-    def is_v2(self):
+    def is_ours(self):
         code, out = self.raw()
         return code == 200 and "G5TS 高级后台".encode() in out and b"@pure-begin" in out
 
@@ -36,4 +36,4 @@ class Panel:
 
 
 def ask_password():
-    return os.environ.get("ADV_PW") or getpass.getpass("后台口令（2333 页面的登录口令）：")
+    return os.environ.get("ADV_PW") or getpass.getpass("高级后台的口令（第一次安装是 admin）：")

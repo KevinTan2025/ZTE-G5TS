@@ -1,6 +1,5 @@
 #!/bin/sh
 # 固定 TTL / Hop Limit。用法：ttl.sh set 1..255 | ttl.sh off
-# 只在设备上没有 /etc/adv/ttl.sh 时才会安装；v1 已有的不覆盖。
 CONF=${ADV_ETC:-/etc/adv}/ttl.conf
 clear_one() {
 	while $1 -t mangle -D POSTROUTING -j ADV_TTL 2>/dev/null; do :; done

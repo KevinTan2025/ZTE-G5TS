@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# G5TS 高级后台 v2：由 busybox tcpsvd 逐连接启动，HTTP 走 stdin/stdout。
+# G5TS 高级后台：由 busybox tcpsvd 逐连接启动，HTTP 走 stdin/stdout。
 # 故意不 use 任何模块（连 strict 都不用），因为设备上的 Perl 可能是裁剪版；
 # 开发时用 `perl -Mstrict -Mwarnings -c` 检查。
 #
@@ -13,13 +13,14 @@ $ENV{PATH} = ($ENV{ADV_PATH_PREFIX} ? "$ENV{ADV_PATH_PREFIX}:" : '') . '/usr/sbi
 
 my ($DIR) = $0 =~ m{^(.*)/[^/]+$};
 $DIR = '.' unless defined $DIR && length $DIR;
-my $ETC   = $ENV{ADV_ETC} || '/etc/adv';      # 口令、TTL 配置、任务：两个版本共用
-my $TMP   = $ENV{ADV_TMP} || '/tmp/adv2';     # 会话、日志：重启即清空
+my $ETC   = $ENV{ADV_ETC} || '/etc/adv';      # 口令、TTL 配置、任务
+my $TMP   = $ENV{ADV_TMP} || '/tmp/adv';     # 会话、日志：重启即清空
 my $PROC  = $ENV{ADV_PROC} || '/proc';
 my $SYSFS = $ENV{ADV_SYS} || '/sys';
-my $ZIMEI = $ENV{ADV_ZIMEI} || '/etc/zimei';  # 自定义 IMEI 的辅助脚本和目标值（2333、2334 共用）
+my $ZIMEI = $ENV{ADV_ZIMEI} || '/etc/zimei';  # 自定义 IMEI 的辅助脚本和目标值
 my $ZLOG  = $ENV{ADV_ZIMEI_LOG} || '/tmp/zimei.log';
-my $VERSION = '2.1.5';
+my $AT_SOCK = $ENV{ADV_AT_SOCK} || '/tmp/AT_SERVER_MSG';    # 固件的 atserver
+my $VERSION = '2.2.0';
 my $SESSION_TTL = 12 * 3600;
 my $MAX_BODY = 65536;
 mkdir $TMP, 0700 unless -d $TMP;
@@ -434,12 +435,11 @@ sub caps {
     }
     my $wl = $have{'zwrt_wlan'} && $have{'zwrt_wlan'}{'set'} ? 1 : 0;
     push @rows, qq("wifi_set":{"call":"zwrt_wlan.set","have":$wl,"unknown_args":[]});
-    my $at  = v1_handler() ? 1 : 0;
+    my $at  = -S $AT_SOCK ? 1 : 0;
     my $ttl = -x "$ETC/ttl.sh" ? 1 : 0;
     my $zimei = -x "$ZIMEI/atprobe.pl" && -x "$ZIMEI/apply.sh" ? 1 : 0;
-    my $trial = -e "$DIR/trial" ? 1 : 0;
     return '{"ok":1,"version":' . jstr($VERSION) . ',"objects":' . scalar(keys %have) . ',"entry":' . entry()
-        . qq(,"trial":$trial,"at":$at,"ttl":$ttl,"imei":$zimei,"calls":{) . join(',', @rows) . '}}';
+        . qq(,"at":$at,"ttl":$ttl,"imei":$zimei,"calls":{) . join(',', @rows) . '}}';
 }
 
 # 临时 root 入口（rootctl）有没有恢复干净：0 没有恢复，1 已恢复，null 无法判断
@@ -584,63 +584,13 @@ sub ttl_change {
     return ttl_status();
 }
 
-# ---------------------------------------------------------------- AT：交给 v1 的实现
-# atserver 的通信细节只存在于 v1 的 advd.pl，这里原样调用它，不重新猜协议。
-sub v1_handler {
-    for my $f ("$ETC/v1/advd.pl", "$ETC/advd.pl") {
-        next unless -x $f;
-        my $head = slurp($f, 400) || '';
-        return $f unless $head =~ /G5TS 高级后台 v2/;
-    }
-    return undef;
-}
-
-sub enc { my ($s) = @_; $s =~ s/([^A-Za-z0-9_.-])/sprintf('%%%02X', ord $1)/ge; return $s }
-
-sub v1_call {
-    my ($h, $body) = @_;
-    my $f = "$TMP/v1.$$";
-    spew($f, "POST /api HTTP/1.1\r\nHost: 127.0.0.1:2333\r\nContent-Type: application/x-www-form-urlencoded\r\n"
-        . 'Content-Length: ' . length($body) . "\r\nConnection: close\r\n\r\n$body") or return '';
-    # v1 只放行私有网段，用路由器自己的 LAN 地址当来源最稳妥
-    my $self = $ENV{ADV_LAN_IP} || '192.168.0.1';
-    local $ENV{TCPREMOTEIP} = $self;
-    local $ENV{TCPREMOTEADDR} = "$self:1";
-    my ($out) = run([$h], 40, 262144, $f);
-    unlink $f;
-    $out =~ s/^.*?\r?\n\r?\n//s;
-    $out =~ s/^\s+|\s+$//g;
-    return $out;
-}
-
-sub at {
-    my ($cmd) = @_;
-    return '{"ok":0,"error":"AT 命令必须以 AT 开头，单行，少于 200 字符"}'
-        unless defined $cmd && $cmd =~ /^AT[\x20-\x7e]{0,197}$/i;
-    my $h = v1_handler() or return '{"ok":0,"error":"找不到 v1 的 AT 实现"}';
-    my $res = '';
-    my $tok = slurp("$ETC/token", 256);
-    if (defined $tok && $tok =~ /^(\S+)/) { $res = v1_call($h, 'action=at&token=' . enc($1) . '&cmd=' . enc($cmd)) }
-    if ($res !~ /"ok"\s*:\s*1/) {
-        my $login = v1_call($h, 'action=login&pw=' . enc(password() || ''));
-        $res = v1_call($h, 'action=at&token=' . enc($1) . '&cmd=' . enc($cmd)) if $login =~ /"token"\s*:\s*"([^"]+)"/;
-    }
-    return '{"ok":0,"error":"v1 的 AT 实现没有返回结果"}' unless $res =~ /^\{/;
-    return '{"ok":1,"data":' . clean_utf8($res) . '}';
-}
-
-# ---------------------------------------------------------------- 搜索运营商
-# 做法和固件自己的搜索一样：断开数据，等模块空闲，再给 atserver 发 AT+COPS=?，最长 300 秒。
-# v1 的 AT 实现只等三十几秒，不够用，所以这里自己连 atserver。
-# 单独跑一个进程，关掉网页也会做完。状态写在 $TMP/ops：状态|开始时间|数据恢复了没有|结果
-my $OPS_MAX = 420;
-
-# atserver 的消息：0 起 2 字节长度，8 起 8 字节超时毫秒数，16 起是正文，一共 616 字节；回复的头也是 16 字节
-sub at_long {
+# ---------------------------------------------------------------- AT
+# 直接连固件的 atserver。消息：0 起 2 字节长度，8 起 8 字节超时毫秒数，16 起是正文，一共 616 字节；回复的头也是 16 字节
+sub at_send {
     my ($cmd, $secs) = @_;
     $cmd .= "\r\n";
     socket(my $s, 1, 1, 0) or return undef;    # AF_UNIX，SOCK_STREAM
-    connect($s, pack('S', 1) . ($ENV{ADV_AT_SOCK} || '/tmp/AT_SERVER_MSG') . "\0") or return undef;
+    connect($s, pack('S', 1) . "$AT_SOCK\0") or return undef;
     my $msg = "\0" x 616;
     substr($msg, 0, 2) = pack('v', length $cmd);
     substr($msg, 8, 8) = pack('Q<', $secs * 1000);
@@ -655,6 +605,23 @@ sub at_long {
     }
     return length $got > 16 ? substr($got, 16, unpack 'v', $got) : undef;
 }
+
+sub at {
+    my ($cmd) = @_;
+    return '{"ok":0,"error":"AT 命令必须以 AT 开头，单行，少于 200 字符"}'
+        unless defined $cmd && $cmd =~ /^AT[\x20-\x7e]{0,197}$/i;
+    return '{"ok":0,"error":"找不到 atserver"}' unless -S $AT_SOCK;
+    my $text = at_send($cmd, 30);
+    return '{"ok":0,"error":"模块没有回应"}' unless defined $text;
+    $text =~ s/[\r\0]//g;
+    $text =~ s/^\s+|\s+$//g;
+    return '{"ok":1,"data":{"ok":1,"text":' . jstr(clean_utf8($text)) . '}}';
+}
+
+# ---------------------------------------------------------------- 搜索运营商
+# 做法和固件自己的搜索一样：断开数据，等模块空闲，再发 AT+COPS=?，最长 300 秒。
+# 单独跑一个进程，关掉网页也会做完。状态写在 $TMP/ops：状态|开始时间|数据恢复了没有|结果
+my $OPS_MAX = 420;
 
 sub ops_read {
     my ($st, $t, $data, $text) = split /\|/, (slurp("$TMP/ops", 16384) || ''), 4;
@@ -688,7 +655,7 @@ sub ops_start {
     if ($w && $w->{up} && data_off() !~ /^\{"ok":1/) { $text = '移动数据没有断开，所以没有搜索' }
     else {
         sleep(defined $ENV{ADV_OPS_IDLE} ? $ENV{ADV_OPS_IDLE} : 10) if $w && $w->{up};    # 固件也是断开后再等 10 秒
-        my $r = at_long('AT+COPS=?', 300);
+        my $r = at_send('AT+COPS=?', 300);
         if (defined $r && $r =~ /^\+COPS:\s*(.*?)\s*$/m) { ($st, $text) = ('done', $1) }
         elsif (defined $r) { $r =~ s/\s+/ /g; $text = '模块没有返回运营商列表：' . substr($r, 0, 200) }
         else { $text = '模块没有回应' }
@@ -700,11 +667,10 @@ sub ops_start {
 }
 
 # ---------------------------------------------------------------- 自定义 IMEI
-# 2333 的自定义 IMEI 页和开机脚本用的是 /etc/zimei：
+# 辅助脚本和目标值都在 /etc/zimei：
 #   atprobe.pl  经 atserver 发 AT+CGSN=<IMEI>（写 modem）
 #   apply.sh    开机时按 imei 文件里的目标值再写一次；值会随 modem 重启丢失
 #   imei        最后一次成功写入的目标值
-# 这里只调用同一套辅助脚本，值也读写同一个文件，所以 2333 和 2334 可以互相对照。
 sub luhn_ok {
     my ($s) = @_;
     my ($sum, $alt) = (0, 0);
@@ -740,7 +706,7 @@ sub imei_set {
     return fail('IMEI 必须是 15 位数字') unless $imei =~ /^\d{15}$/;
     return fail('Luhn 校验失败：请检查 IMEI 的最后一位校验位') unless luhn_ok($imei);
     return fail('没有安装 IMEI 写入脚本（/etc/zimei/atprobe.pl）') unless -x "$ZIMEI/atprobe.pl";
-    my ($out, $rc, $late) = run([$^X, "$ZIMEI/atprobe.pl", $ENV{ADV_AT_SOCK} || '/tmp/AT_SERVER_MSG',
+    my ($out, $rc, $late) = run([$^X, "$ZIMEI/atprobe.pl", $AT_SOCK,
         "AT+CGSN=$imei"], 45, 65536);
     my $reply = $out;
     $reply = $1 if $out =~ /TEXT=(.*)$/s;
@@ -903,7 +869,7 @@ sub passwd {
     return '{"ok":0,"error":"原口令不对"}' unless defined $old && $old eq (defined password() ? password() : '');
     return '{"ok":0,"error":"新口令要 8 到 64 个可见字符"}' unless defined $new && $new =~ /^[\x21-\x7e]{8,64}$/;
     return '{"ok":0,"error":"这个口令太常见"}' if $new =~ /^(password|12345678|admin123|adminadmin)$/i;
-    # 保持原文件有没有换行的写法，v1 也读同一个文件
+    # 保持原文件有没有换行的写法
     my $nl = (slurp("$ETC/password", 512) || '') =~ /\n\z/ ? "\n" : '';
     spew("$ETC/password", "$new$nl") or return '{"ok":0,"error":"写入失败"}';
     unlink ls_dir($TMP, '^s_');
