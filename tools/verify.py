@@ -205,6 +205,15 @@ def main():
         R.shapes["at"] = {k: (type(v).__name__ if k != "ok" else v) for k, v in d.items()}
         return "" if "OK" in json.dumps(d) else "有回应，但里面没有 OK"
     R.test(G, "AT 命令", at)
+    def qci():
+        if "disconnected" in str((R.call("wwan").get("data") or {}).get("connect_status")):
+            raise Skip("移动数据没有连上，运营商还没有分配 QCI")
+        out = "".join(json.dumps(R.call("qci", rat=r).get("data") or {}) for r in ("lte", "nr"))
+        got = re.findall(r"\+(CGEQOSRDP|C5GQOSRDP): *\d+, *(\d+)", out)
+        if not got:
+            raise Fail("模块没有返回 QCI")
+        return "，".join(("QCI " if k == "CGEQOSRDP" else "5QI ") + v for k, v in got)
+    R.test(G, "QCI", qci)
     def speed():
         n, t = 32 << 20, time.time()
         code, body = p.raw("/down?mb=32", b"", {"X-Token": p.token}, 90)

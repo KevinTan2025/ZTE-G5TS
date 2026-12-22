@@ -19,7 +19,7 @@ my $PROC  = $ENV{ADV_PROC} || '/proc';
 my $SYSFS = $ENV{ADV_SYS} || '/sys';
 my $ZIMEI = $ENV{ADV_ZIMEI} || '/etc/zimei';  # 自定义 IMEI 的辅助脚本和目标值（2333、2334 共用）
 my $ZLOG  = $ENV{ADV_ZIMEI_LOG} || '/tmp/zimei.log';
-my $VERSION = '2.1.3';
+my $VERSION = '2.1.4';
 my $SESSION_TTL = 12 * 3600;
 my $MAX_BODY = 65536;
 mkdir $TMP, 0700 unless -d $TMP;
@@ -888,6 +888,7 @@ sub act {
     return imei_info() if $a eq 'imei_info';
     if ($a eq 'imei_set') { audit('imei_set'); return imei_set($p->{imei}) }
     return at('AT+CESQ') if $a eq 'cesq';    # 界面自动读信号用，不写操作记录
+    return at(($p->{rat} || '') eq 'nr' ? 'AT+C5GQOSRDP' : 'AT+CGEQOSRDP') if $a eq 'qci';    # 只读。数据没连上时模块会报错
     if ($a eq 'at')      { audit('at ' . (defined $p->{cmd} ? $p->{cmd} : '')); return at($p->{cmd}) }
     return term($p->{cmd}, $p->{cwd}, $p->{timeout}) if $a eq 'term';
     return task_list() if $a eq 'tasks';

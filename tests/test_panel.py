@@ -232,6 +232,10 @@ class T(unittest.TestCase):
         self.assertIn("系统日志", self.ok("log", which="system")["text"])
         self.assertIn("login", self.ok("log", which="audit")["text"])
 
+    def test_qci(self):
+        self.assertIn("+CGEQOSRDP: 1,9", self.ok("qci")["data"]["text"]); self.assertIn("+C5GQOSRDP: 1,8", self.ok("qci", rat="nr")["data"]["text"])
+        self.assertNotIn("CGEQOSRDP", self.ok("log", which="audit")["text"])
+
     def test_lock_refuses_channel_zero(self):
         """真机见过：PCI 501、频点 0 会被固件收下，然后一直没有网络，自动解除也不管它"""
         for a, k in (("cell_lte", dict(lock_lte_pci=501, lock_lte_earfcn=0)), ("cell_nr", dict(lock_nr_pci=501, lock_nr_earfcn=0, lock_nr_cell_band=78))):
@@ -282,7 +286,9 @@ class Fresh(unittest.TestCase):
         r, w = os.pipe()
         os.dup2(w, 37)    # 两位数的 fd 也要关掉
         try:
+            (p.tmp / "run").mkdir(parents=True, exist_ok=True); (p.tmp / "run/boot.log").write_bytes(b"x" * 300000)    # /tmp 是内存，日志过大要清掉
             p.start(pass_fds=(w, 37))
+            self.assertEqual((p.tmp / "run/boot.log").stat().st_size, 0)
             os.close(w); os.close(37)
             os.set_blocking(r, False)
             self.assertEqual(os.read(r, 1), b"", "后台进程还拿着继承来的 fd")    # EOF：没有进程持有写端

@@ -1,7 +1,7 @@
 // 测试 index.html 里 @pure-begin 到 @pure-end 之间的换算函数
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = fs.readFileSync(path.join(__dirname, "../panel/www/index.html"), "utf8").split("// @pure-begin")[1].split("// @pure-end")[0];
-const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade level operators hexOf unhex sig cesq noSig withSig cellsNow real roamOf wanUp wanText simText atText memSplit luhnOk".split(" ");
+const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade level operators hexOf unhex sig cesq noSig withSig cellsNow real roamOf wanUp wanText qos qciText simText atText memSplit luhnOk".split(" ");
 const f = new Function(src + `;return {${names}}`)(), eq = assert.deepStrictEqual;
 eq(f.maskToBands("0xa0080800d5"), [1, 3, 5, 7, 8, 20, 28, 38, 40]);
 eq(f.bandsToMask([1, 3, 5, 7, 8, 20, 28, 38, 40]), "687329509589");
@@ -26,6 +26,8 @@ eq(f.smsText("qk3vZ0m1Yb7Jw5x9P0aRrA8sT2uVwXyZ==").enc, true); eq(f.smsText("").
 eq(f.smsNumber("+60120000000"), "+60120000000"); eq(f.smsNumber("0032003200310031"), "2211"); eq(f.smsNumber("60123456"), "60123456");
 eq(f.smsDate("26,08,24,01,32,59,+8"), "2026-08-24 01:32"); assert.match(f.smsNow(), /^\d\d(;\d\d){5};[+-]?\d{1,2}$/);
 eq([null, undefined, -64, -85, -86, -100, -110, -111].map(f.level), [0, 0, 4, 4, 3, 3, 2, 1]);
+eq(f.qos("AT+CGEQOSRDP\r\n+CGEQOSRDP: 1,9,0,0,0,0,150000,50000\r\n+CGEQOSRDP: 2,5\r\nOK"), [{ cid: 1, qci: 9, dl: 150000, ul: 50000 }, { cid: 2, qci: 5, dl: null, ul: null }]);
+eq(f.qos(JSON.stringify({ text: "AT+C5GQOSRDP\r\n+C5GQOSRDP: 1,8,,,,,500000,50000\r\nOK" })), [{ cid: 1, qci: 8, dl: 500000, ul: 50000 }]); eq(f.qos("+CGEQOSRDP: ()"), []); eq(f.qos("+CME ERROR: unspecified GPRS error"), []); eq(f.qos("+CGEQOSRDP: 1,0"), []); eq(f.qciText(9), "9（上网，优先级最低）"); eq(f.qciText(82), "82");
 eq(f.mbps(12.5e6), "100 Mbps"); eq(f.bytes(1536), "1.50 KB"); eq(f.bytes(0), "0 B"); eq(f.bytes(null), "—");
 eq(f.operators('2,"Telekom.de",26201,7;1,"vodafone","26202",12;'), [{ state: 2, name: "Telekom.de", plmn: "26201", rat: "7" }, { state: 1, name: "vodafone", plmn: "26202", rat: "12" }]);
 eq(f.unhex(f.hexOf("echo 中文")), "echo 中文"); eq(f.sig("0", -150, -1), null); eq(f.sig("-87", -150, -1), -87);

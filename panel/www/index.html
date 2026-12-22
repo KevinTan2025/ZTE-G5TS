@@ -252,6 +252,9 @@ function operators(text) { return String(text || "").split(";").map(e => e.split
 // 断开时地址是 "0"，网卡名是 "null"
 const real = v => { const s = String(v ?? "").trim(); return /^(0|null|none|::|0\.0\.0\.0|undefined)?$/i.test(s) ? "" : s; };
 const roamOf = d => { const s = String(d && d.simcard_roam || ""); return /^(international|roaming)/i.test(s) ? "intl" : /^internal/i.test(s) ? "dom" : /^home/i.test(s) ? "home" : ""; };
+// 27.007：cid,QCI,下行保证,上行保证,下行最大,上行最大,下行总限速,上行总限速（kbps）。5G 的 5QI 格式相同
+const qos = t => [...String(t || "").matchAll(/\+(?:CGEQOSRDP|C5GQOSRDP):\s*(\d+)\s*,\s*(\d+)([\d, ]*)/g)].map(m => { const r = m[3].split(",").map(num); return { cid: +m[1], qci: +m[2], dl: r[5] || null, ul: r[6] || null }; }).filter(x => x.qci > 0);
+const qciText = q => { const u = { 1: "语音通话", 2: "视频通话", 3: "游戏", 4: "视频", 5: "通话信令", 6: "上网，优先级较高", 7: "语音、视频和游戏", 8: "上网，优先级一般", 9: "上网，优先级最低" }[q]; return u ? `${q}（${u}）` : String(q); };
 const wanUp = w => /(^|_)connected/.test(w && w.connect_status || "");
 const wanText = w => { const s = String(w && w.connect_status || ""); return wanUp(w) ? "已连接" + (/ipv4_ipv6/.test(s) ? "，IPv4 和 IPv6" : /ipv4/.test(s) ? "，IPv4" : /ipv6/.test(s) ? "，IPv6" : "") : /connecting/.test(s) ? "正在连接" : !s ? "读不到状态" : /disconnect/.test(s) ? "没有连接" : s; };
 const simText = v => { const s = String(v || ""); return /ready|complete/i.test(s) ? "正常" : /puk/i.test(s) ? "被锁住，需要 PUK 码" : /pin/i.test(s) ? "需要 PIN 码" : /absent|undetected|no.?sim/i.test(s) ? "没有检测到 SIM 卡" : s; };
@@ -331,6 +334,19 @@ async function readSig() {
   if (AT.busy || AT.bad >= 3 || Date.now() - AT.t < 15000 || !noSig(S.raw || {})) return; AT.busy = true;
   try { const r = await api("cesq", {}, 45000), v = r.ok ? cesq(JSON.stringify(r.data)) : null; AT.t = Date.now(); AT.v = v; AT.bad = v ? 0 : AT.bad + 1; if (v && S.raw) { setNet(S.raw); render(); } } finally { AT.busy = false; }
 }
+// QCI 是运营商给数据连接分配的，数据连上才有。连上、换制式时读一次，之后每 5 分钟一次
+const Q = { key: "", t: 0, v: null };
+async function readQos() {
+  const nr = String(S.net.network_type || "").toUpperCase() === "SA", key = wanUp(S.wan) ? `${nr ? "nr" : "lte"}${S.wan.cid ?? ""}` : "";
+  if (key !== Q.key) { Q.key = key; Q.v = null; Q.t = 0; } if (!key || !S.caps.at || Q.busy || AT.busy || Date.now() - Q.t < 300000) return; Q.busy = true;
+  try { const r = await api("qci", { rat: nr ? "nr" : "lte" }, 45000); if (Q.key === key) { Q.t = Date.now(); Q.v = qos(r.ok ? JSON.stringify(r.data) : ""); render(); } } finally { Q.busy = false; }
+}
+function qosRows() {
+  if (!S.caps.at) return []; const nr = Q.key.startsWith("nr"), name = nr ? "5QI" : "QCI"; if (!wanUp(S.wan)) return [["QCI", "打开移动数据后才有"]]; if (!Q.v) return [[name, "正在读取"]];
+  const m = Q.v.find(x => x.cid === num(S.wan.cid)) || Q.v[0]; if (!m) return [[name, "路由器没有返回"]]; const more = Q.v.filter(x => x !== m).map(x => qciText(x.qci));
+  return [[name, qciText(m.qci) + (more.length ? `；另有 ${more.join("、")}` : "")], ["运营商限速", m.dl || m.ul ? `下行 ${m.dl ? mbps(m.dl * 125) : "—"}，上行 ${m.ul ? mbps(m.ul * 125) : "—"}` : ""]];
+}
+const DISK = { "/overlay": "系统设置", "/etc_rw": "原厂数据", "/cache": "原厂日志", "/tmp": "临时文件" };
 const readNet = async () => { const b = await batch(["netinfo"]); if (b.netinfo) setNet(b.netinfo); return S.net; };
 const readWan = async () => { const b = await batch(["wwan"]); if (b.wwan) S.wan = b.wwan; return S.wan; };
 
@@ -400,6 +416,8 @@ function render() {
     const al = [];
     if (reg === "limited") al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, "路由器搜得到基站，但运营商没有让它注册。")), h("p", {}, "先看下面的“SIM 卡”。如果是正常的，常见原因是套餐不支持 5G SA，或频段、小区锁得太窄。可以到“锁频锁站”把制式改成 4G + 5G 试试。")));
     if (roam === "intl" && up) al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, "正在用国际漫游流量。"), "不想产生漫游费用，就把下面的“移动数据”关掉。")));
+    if (y && y.mem.MemAvailable < 24576) al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, `内存只剩 ${bytes(y.mem.MemAvailable * 1024)}。`), "这台路由器内存用光时会自动重启。先关掉多余的后台页面，还不行就找个方便的时候重启一次。")));
+    if (y) y.disk.filter(d => DISK[d[0]] && d[2] / d[1] > .85).forEach(d => al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, `“${DISK[d[0]]}”存储快满了。`), `${d[0]} 只剩 ${bytes((d[1] - d[2]) * 1024)}。`))));
     if (S.caps.entry === 0) al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, "安装用的临时 root 入口还没有关闭。"), "请在电脑上运行 rootctl.py restore。")));
     fill($("alerts"), al);
     const avail = y && (y.mem.MemAvailable || y.mem.MemFree), mem = y && y.mem.MemTotal ? 100 * (1 - avail / y.mem.MemTotal) : null, hot = S.temp;
@@ -408,8 +426,8 @@ function render() {
     fill($("ltecc"), cellTable(lte, "lte")); fill($("nrcc"), cellTable(nr, "nr")); CH.forEach(c => c.draw && c.draw());
     fill($("histTable"), table(["时间", "5G RSRP", "4G RSRP", "5G SINR", "4G SINR", "下载", "上传", "处理器"], S.hist.slice(-20).reverse().map(r => [r.t, r.nr, r.lte, r.nrs, r.ltes, mbps(r.rx), mbps(r.tx), r.cpu === null ? "" : Math.round(r.cpu) + "%"]), "还没有读数"));
     const w = S.wan, sim = S.sim || {}, id = num(n.cell_id);
-    kv($("kvNet"), [["注册状态", reg === "ok" ? badge("good", "已注册") : reg === "limited" ? badge("warn", "受限服务") : badge("bad", "无网络")], ["网络类型", netName(n)], ["SIM 卡", simText(sim.sim_states)], ["运营商代码", n.rmcc ? `${n.rmcc}-${String(n.rmnc).padStart(2, "0")}` : sim.mdm_mcc ? `SIM ${sim.mdm_mcc}-${sim.mdm_mnc}` : ""], ["漫游", ROAM[roam]], ["4G 基站", id ? `eNB ${Math.floor(id / 256)}，扇区 ${id % 256}` : ""], ["5G 小区号", num(n.nr5g_cell_id) ? n.nr5g_cell_id : ""], ["IPv4", real(w.ipv4_address)], ["IPv6", real(w.ipv6_address)], ["DNS", [w.ipv4_dns_prefer, w.ipv4_dns_standby].map(real).filter(Boolean).join("，")]]);
-    if (y) kv($("kvSys"), [["固件", S.ver && (S.ver.values || S.ver).wa_inner_version], ["IMEI", can("imei") ? (S.imei || "—") : ""], ["内核", y.kernel], ["已运行", span(y.uptime)], ["各核占用", y.cpu.slice(1).map((_, i) => cpuUse(S.prev, y, i + 1)).filter(v => v !== null).map(v => Math.round(v) + "%").join("  ")], ["连接数", y.ct === null ? "" : y.ct_max ? `${y.ct} / ${y.ct_max}` : y.ct], ["温度传感器", y.temp.length > 1 ? y.temp.map(t => `${t[0]} ${Math.round(t[1])}°C`).join("，") : ""], ["存储", y.disk.map(d => `${d[0]} 用了 ${bytes(d[2] * 1024)}，共 ${bytes(d[1] * 1024)}`).join("，")], ["后台版本", S.caps && S.caps.version]]);
+    kv($("kvNet"), [["注册状态", reg === "ok" ? badge("good", "已注册") : reg === "limited" ? badge("warn", "受限服务") : badge("bad", "无网络")], ["网络类型", netName(n)], ["SIM 卡", simText(sim.sim_states)], ["运营商代码", n.rmcc ? `${n.rmcc}-${String(n.rmnc).padStart(2, "0")}` : sim.mdm_mcc ? `SIM ${sim.mdm_mcc}-${sim.mdm_mnc}` : ""], ["漫游", ROAM[roam]], ["4G 基站", id ? `eNB ${Math.floor(id / 256)}，扇区 ${id % 256}` : ""], ["5G 小区号", num(n.nr5g_cell_id) ? n.nr5g_cell_id : ""], ["IPv4", real(w.ipv4_address)], ["IPv6", real(w.ipv6_address)], ["DNS", [w.ipv4_dns_prefer, w.ipv4_dns_standby].map(real).filter(Boolean).join("，")], ...qosRows()]);
+    if (y) kv($("kvSys"), [["固件", S.ver && (S.ver.values || S.ver).wa_inner_version], ["IMEI", can("imei") ? (S.imei || "—") : ""], ["内核", y.kernel], ["已运行", span(y.uptime)], ["各核占用", y.cpu.slice(1).map((_, i) => cpuUse(S.prev, y, i + 1)).filter(v => v !== null).map(v => Math.round(v) + "%").join("  ")], ["连接数", y.ct === null ? "" : y.ct_max ? `${y.ct} / ${y.ct_max}` : y.ct], ["温度传感器", y.temp.length > 1 ? y.temp.map(t => `${t[0]} ${Math.round(t[1])}°C`).join("，") : ""], ["存储", y.disk.map(d => h("div", {}, `${DISK[d[0]] || d[0]} 用了 ${Math.ceil(100 * d[2] / d[1])}%，共 ${bytes(d[1] * 1024)}`))], ["后台版本", S.caps && S.caps.version]]);
   }
   if (S.tab === "lock") renderLock(n, lte, nr);
   if (S.tab === "dev") renderWifi();
@@ -490,7 +508,7 @@ async function refresh(force) {
         S.again = false; if (S.tab === "home" && (force || S.n++ % 5 === 0)) await readWifi();
         const [b, sys] = await Promise.all([batch(["netinfo", "wwan", "st_live", "thermal", "imei"]), api("sys")]);
         if (!token) return;
-        if (b.netinfo) { S.raw = b.netinfo; setNet(S.raw); readSig(); } if (b.wwan) S.wan = b.wwan; if (b.st_live) S.live = b.st_live; if (b.imei) S.imei = String(b.imei.imei || "");
+        if (b.netinfo) { S.raw = b.netinfo; setNet(S.raw); readSig(); } if (b.wwan) S.wan = b.wwan; if (b.st_live) S.live = b.st_live; if (b.imei) S.imei = String(b.imei.imei || ""); if (S.tab === "home") readQos();
         const th = b.thermal && num(b.thermal.cpuss_temp ?? b.thermal.cpu_temp ?? Object.values(b.thermal).find(v => num(v) !== null));
         if (sys.ok) { S.err = b.netinfo ? "" : "路由器还在，但读不到网络状态"; if (b.netinfo) S.okAt = Date.now(); S.temp = th ?? (sys.temp.length ? Math.max(...sys.temp.map(t => t[1])) : null); push(sys, b.st_live, b.wwan); render(); } else S.err = sys.error;
         bar();
@@ -633,7 +651,7 @@ function bind() {
   on("clrSet", async b => { const d = +$("clrDay").value, en = $("clrOn").checked ? 1 : 0; await change(b, { send: () => api("clearday_set", { enable: en, clearday: d }), check: async () => { const c = (await batch(["clearday"])).clearday; return c && +c.enable === en && (!en || +c.clearday === d); } }); S.dirty.clr = false; LOAD.data(); });
   on("calSet", async b => { const v = Math.round(parseFloat($("calGb").value) * 1024 ** 3); if (!(v >= 0)) return oops("请填写已用流量。"); await change(b, { ask: ["校准本月流量？", "会改掉路由器记录的已用量。", "校准"], send: () => api("calib_set", { value: v }), done: "已提交，请核对上面的合计" }); LOAD.data(); });
   on("ttlSet", b => { const v = +$("ttlVal").value; return change(b, { send: () => api("ttl_set", { ttl: v }), check: async () => { const r = await loadTtl(); return r.v4 === v; } }); }); on("ttlOff", b => change(b, { send: () => api("ttl_off"), check: async () => { const r = await loadTtl(); return r.ok && !r.v4 && !r.v6; }, done: "已关闭" }));
-  $("atPre").append(...[["ATI", "模块信息"], ["AT+CGMR", "固件版本"], ["AT+CPIN?", "SIM 状态"], ["AT+CSQ", "信号"], ["AT+COPS?", "运营商"], ["AT+CREG?", "网络注册"], ["AT+CEREG?", "4G 注册"], ["AT+C5GREG?", "5G 注册"], ["AT+CGDCONT?", "APN"], ["AT+CGACT?", "数据通道"], ["AT+CEER", "最近的拒绝原因"]].map(([c, t]) => h("button", { class: "sm", title: c, onclick: () => { $("atCmd").value = c; sendAt(); } }, t)));
+  $("atPre").append(...[["ATI", "模块信息"], ["AT+CGMR", "固件版本"], ["AT+CPIN?", "SIM 状态"], ["AT+CSQ", "信号"], ["AT+COPS?", "运营商"], ["AT+CREG?", "网络注册"], ["AT+CEREG?", "4G 注册"], ["AT+C5GREG?", "5G 注册"], ["AT+CGDCONT?", "APN"], ["AT+CGACT?", "数据通道"], ["AT+CGEQOSRDP", "4G QCI"], ["AT+C5GQOSRDP", "5G QCI"], ["AT+CEER", "最近的拒绝原因"]].map(([c, t]) => h("button", { class: "sm", title: c, onclick: () => { $("atCmd").value = c; sendAt(); } }, t)));
   const sendAt = async () => { const c = $("atCmd").value.trim(); if (!c) return; busy($("atSend"), true); const o = $("atOut"); if (o.textContent.startsWith("还没有")) o.textContent = ""; const r = await api("at", { cmd: c }, 90000), d = r.data || {}; o.textContent += `> ${c}\n${r.ok ? d.ok ? atText(d) || "没有返回内容" : d.error || JSON.stringify(d) : r.error}\n\n`; o.scrollTop = o.scrollHeight; busy($("atSend"), false); };
   on("atSend", sendAt); $("atCmd").addEventListener("keydown", e => { if (e.key === "Enter") sendAt(); });
   const past = []; let at = 0, running = false;

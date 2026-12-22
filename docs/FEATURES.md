@@ -14,6 +14,7 @@
 | 功能 | UFI-TOOLS | 本项目 | 接口 | 状态 |
 |---|---|---|---|---|
 | 信号、载波、小区信息 | 有 | 有 | `zte_nwinfo_api.nwinfo_get_netinfo` | 真机用过 |
+| QCI、运营商限速 | — | 有，连上数据后显示 | `AT+CGEQOSRDP`、`AT+C5GQOSRDP`（经旧版 atserver） | 真机没有验证；要打开移动数据才有值 |
 | 锁 4G 频段 | 有 | 有 | `nwinfo_set_gwl_bandlock` | 真机用过（同值写回） |
 | 锁 5G SA 频段 | 有 | 有 | `nwinfo_set_sa_bandlock` | 真机用过（同值写回） |
 | 锁 5G NSA 频段 | 有 | 有 | `nwinfo_set_nrbandlock`，`nr5g_type=1` | 接口和参数名来自这台 G5TS 的 `ubus -v list`，`nr5g_type` 的取值还没有试过 |
@@ -35,7 +36,7 @@
 | 在线设备、改名 | 有 | 有 | `zwrt_router.api` | 有 G5TS 资料 |
 | WiFi 开关 | 有 | 有 | `zwrt_wlan.set`，单个频段的状态读 `uci` 的 `wireless.main_2g.disabled` | 读取在真机用过；开和关的写法来自原厂网页，还没有在真机试过 |
 | 夜间熄灯 | 有 | 有 | `zwrt_led.*_nightmode_state` | 读取在真机用过，设置还没有试过；没有直接开关灯的接口 |
-| 处理器、内存、曲线 | 有 | 有，能看内存用在哪和占用最多的进程 | `/proc` | 真机用过 |
+| 处理器、内存、曲线 | 有 | 有，能看内存用在哪和占用最多的进程；内存或存储快满时首页提醒 | `/proc`、`df` | 真机用过 |
 | 温度 | 有 | 有 | 内核日志里的 `t_cpu temperature is N` | 真机用过。这个固件没有温度节点和温度接口，日志每 10 秒写一行 |
 | Root 终端 | 有 | 有，默认口令也能用 | | 真机用过 |
 | 定时任务、自启脚本 | 有 | 有 | | 标准系统功能 |

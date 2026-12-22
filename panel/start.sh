@@ -24,14 +24,19 @@ serve() {
 	ip=
 	n=0
 	while :; do
+		# /tmp 就是内存，日志不能一直涨
+		for f in "$TMP/boot.log" "$TMP/tcpsvd.$PORT.log"; do
+			[ "$(wc -c <"$f" || echo 0)" -gt 200000 ] && : >"$f"
+		done
 		now=$(lan_ip)
 		pid=$(cat "$PIDFILE.d" 2>/dev/null)
 		# 监听进程没了，或 LAN 地址改了，就重新监听。只绑 LAN 地址，不绑 0.0.0.0
 		if [ -n "$now" ] && { [ "$now" != "$ip" ] || ! kill -0 "$pid" 2>/dev/null; }; then
 			[ -n "$pid" ] && kill "$pid" 2>/dev/null
 			ip=$now
+			# 每条连接约占 4 MB。这个固件内存用光会整台重启（panic_on_oom=1），所以最多同时 8 条，多的排队
 			ADV_LAN_IP=$ip ADV_NETMASK=$(uci -q get network.lan.netmask || echo 255.255.255.0) \
-				busybox tcpsvd -c 20 -b 20 "$ip" "$PORT" "$DIR/advd.pl" </dev/null >/dev/null 2>"$TMP/tcpsvd.$PORT.log" &
+				busybox tcpsvd -c 8 -b 20 "$ip" "$PORT" "$DIR/advd.pl" </dev/null >/dev/null 2>>"$TMP/tcpsvd.$PORT.log" &
 			echo $! >"$PIDFILE.d"
 			sleep 1
 			# 开机时 br-lan 可能还没有地址：绑定失败就 5 秒后再试
@@ -59,7 +64,7 @@ fi
 		[ "$f" -gt 2 ] 2>/dev/null && eval "exec $f>&-" 2>/dev/null
 	done
 	trap '' HUP
-	[ -n "$boot" ] && "$ETC/boot.sh" >"$TMP/boot.log" 2>&1 &
+	[ -n "$boot" ] && { : >"$TMP/boot.log"; "$ETC/boot.sh" >>"$TMP/boot.log" 2>&1; } &
 	serve
 ) </dev/null >/dev/null 2>&1 &
 echo $! >"$PIDFILE"
