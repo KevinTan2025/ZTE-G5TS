@@ -22,8 +22,9 @@
 | 锁 4G 小区 | 有 | 有，读回核对，同样会自动解除 | `nwinfo_lock_lte_cell` | 真机用过：锁定正在用的小区后能重新连上，锁一个不存在的小区时 2 分钟后自动解除。频点是 0 的锁定会让路由器一直没有网络，后台会拒绝 |
 | 恢复默认锁定设置 | 有 | 有 | `nwinfo_reset_band_cell_setting` | 真机用过 |
 | 切换网络制式 | 有 | 有 | `nwinfo_set_netselect` | 有 G5TS 资料 |
-| 主动扫描邻区 | 有 | 有 | `nwinfo_scan_nbr` | 真机有这个接口；扫描结果的格式还没有见过，先看 `netinfo` 里的邻区 |
-| 搜索和注册运营商 | 部分 | 有 | `nwinfo_manual_scan`、`nwinfo_manual_register` | 有 G5TS 资料 |
+| 邻区列表 | 有 | 有，只读取，不主动扫描 | `netinfo` 里的邻区 | 真机用过。**不能用 `nwinfo_scan_nbr`**：它在这款芯片上什么都不做，还会让固件的运营商搜索坏到重启为止 |
+| 搜索运营商 | 部分 | 有，在路由器上单独运行 | `AT+COPS=?`，直接连 atserver | 真机用过：约一分半钟，找到 7 家。固件自己的 `nwinfo_manual_scan` 会被“扫描邻区”弄坏，所以不用它 |
+| 注册到指定运营商 | 部分 | 有 | `nwinfo_manual_register` | 有 G5TS 资料，真机还没有试过 |
 | 数据开关 | 有 | 有，国际漫游时要再确认一次 | `zwrt_data.set_wwaniface`，只发 `enable` | 关闭在真机用过。`connect_mode=0` 和 `enable=0` 一起发会被拒绝 |
 | 数据漫游开关 | 有 | 有 | `set_wwaniface`，`connect_mode` 和 `roam_enable` 一起发 | 写法来自原厂网页。**真机上这个开关关着，打开数据照样用了漫游流量** |
 | APN 管理 | 有 | 只支持不需要密码的 | `zwrt_apn_object` | 有 G5TS 资料 |

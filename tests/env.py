@@ -1,11 +1,14 @@
 """在本机用 busybox tcpsvd 跑起真实的后台代码，外部命令换成 tests/fakebin 里的替身。"""
-import json, os, pathlib, shutil, signal, socket, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
+import json, os, pathlib, shutil, signal, socket, subprocess, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # 发行版自带的 busybox 常常没有 tcpsvd，可以用 BUSYBOX=/路径/busybox 指定一个有的
 BUSYBOX = os.environ.get("BUSYBOX") or shutil.which("busybox")
 if not BUSYBOX or "tcpsvd" not in subprocess.run([BUSYBOX, "--list"], capture_output=True, text=True).stdout.split():
     raise SystemExit("测试需要带 tcpsvd 的 busybox，请用 BUSYBOX=/路径/busybox 指定")
+
+# 照 2026-12-23 真机的回复写的：有禁止的，有没有名字的，结尾还带着两段支持范围
+COPS = '\r\n+COPS: (2,"Demo","Demo","50219",11),(1,"Other","Other","50212",7),(3,"Nope","Nope","502153",7),(1,"","","502159",11),,(0-4),(0-2)\r\n\r\nOK\r\n'
 
 
 class Panel:
@@ -37,9 +40,28 @@ class Panel:
         self.env = {**os.environ, "PATH": f"{self.tmp}/bin:{fake}:" + os.environ["PATH"], "ADV_PATH_PREFIX": fake, "ADV_ETC": str(self.etc),
                     "ADV_TMP": str(self.tmp / "run"), "ADV_PORT": str(port), "ADV_ZIMEI": str(self.zimei),
                     "ADV_ZIMEI_LOG": str(self.tmp / "zimei.log"), "FAKE_STATE": str(self.tmp / "state.json"),
-                    "FAKE_MODE": mode, "FAKE_LAN_IP": lan_ip, **env}
+                    "FAKE_MODE": mode, "FAKE_LAN_IP": lan_ip, "ADV_AT_SOCK": str(self.tmp / "at.sock"), "ADV_OPS_IDLE": "0", **env}
+        self.at_got, self.at_reply = [], COPS
+
+    def _atserver(self, srv):
+        """假的 atserver：16 字节的头加正文，和真机一样；搜索要花一点时间"""
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            with c:
+                msg = c.recv(616, socket.MSG_WAITALL)
+                self.at_got.append((msg[16:16 + int.from_bytes(msg[:2], "little")].decode().strip(), int.from_bytes(msg[8:16], "little")))
+                time.sleep(1.5)
+                out = self.at_reply.encode()
+                c.sendall(len(out).to_bytes(2, "little") + bytes(14) + out)
 
     def start(self, **kw):
+        if not hasattr(self, "srv"):
+            self.srv = socket.socket(socket.AF_UNIX)
+            self.srv.bind(self.env["ADV_AT_SOCK"]); self.srv.listen()
+            threading.Thread(target=self._atserver, args=(self.srv,), daemon=True).start()
         subprocess.run([BUSYBOX, "ash", str(self.dir / "start.sh")], env=self.env, check=True, timeout=10, **kw)
         for _ in range(60):
             try:
@@ -50,6 +72,7 @@ class Panel:
         raise RuntimeError("后台没有启动：" + "".join(p.read_text() for p in (self.tmp / "run").glob("*.log")))
 
     def stop(self):
+        self.srv.close()
         for f in (self.tmp / "run").glob("pid.*"):
             try:
                 os.kill(int(f.read_text()), signal.SIGKILL)

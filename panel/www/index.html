@@ -124,7 +124,7 @@ dialog{border:2px solid var(--line);border-radius:16px;background:var(--card);co
 <div class="block"><h2>网络制式</h2><p class="note">切换时会断网十几秒。</p><div class="row"><select id="mode" aria-label="网络制式"></select><button class="pri" id="modeSet">切换</button></div></div>
 <div class="block"><h2>锁定小区</h2><p class="note">列出正在用的小区和路由器报告的邻区。锁定后只能用这一个小区，换了地方要记得解除。</p>
 <div class="scroll" id="cells"></div>
-<div class="row"><button id="nbrScan">扫描邻区</button><label class="c"><input type="checkbox" id="guard" checked>2 分钟连不上就自动解除（关掉网页也有效）</label></div>
+<div class="row"><button id="nbrRefresh">刷新邻区</button><label class="c"><input type="checkbox" id="guard" checked>2 分钟连不上就自动解除（关掉网页也有效）</label></div>
 <h3>手动填写</h3><div class="row"><label class="f">制式<select id="cRat"><option value="nr">5G</option><option value="lte">4G</option></select></label><label class="f">PCI<input id="cPci" inputmode="numeric"></label><label class="f">频点<input id="cArfcn" inputmode="numeric"></label><label class="f" id="cBandL">频段<input id="cBand" inputmode="numeric"></label><button class="pri" id="cSet">锁定</button></div>
 <div class="row"><span>当前锁定：<b id="cellNow">—</b></span><button id="cellOff">只解除小区锁</button></div></div>
 <div class="block"><h2>锁定频段</h2><p class="note">只勾选允许使用的频段，至少留一个。应用后会重新搜网。</p>
@@ -140,7 +140,7 @@ dialog{border:2px solid var(--line);border-radius:16px;background:var(--card);co
 <div class="block"><h2>APN</h2><p class="note" id="apnState"></p><div class="scroll" id="apnList"></div>
 <h3>新增 APN</h3><p class="note">这里只支持不需要账号密码的 APN。要填账号密码，请用原厂后台，因为原厂会先加密密码再保存。</p>
 <div class="row"><label class="f">名称<input id="apnName" maxlength="60"></label><label class="f">APN<input id="apnApn" autocapitalize="off" spellcheck="false"></label><label class="f">IP 类型<select id="apnPdp"><option value="3">IPv4 + IPv6</option><option value="1">IPv4</option><option value="2">IPv6</option></select></label><button class="pri" id="apnAdd">保存</button><button id="apnAuto">改回自动 APN</button></div></div>
-<div class="block"><h2>选择运营商</h2><p class="note">搜索要一到三分钟，期间断网。</p><div class="row"><button id="opScan">搜索运营商</button><button id="opAuto">自动选择</button><span class="note" id="opNote"></span></div><div class="scroll" id="opList"></div></div>
+<div class="block"><h2>选择运营商</h2><p class="note">搜索通常要一到两分钟，期间断网。搜索在路由器上进行，关掉网页也会做完。</p><div class="row"><button id="opScan">搜索运营商</button><button id="opAuto">自动选择</button><span class="note" id="opNote"></span></div><div class="scroll" id="opList"></div></div>
 </section>
 
 <section class="tab" id="t-sms">
@@ -248,7 +248,8 @@ function mbps(bytesPerSec) { const n = num(bytesPerSec); if (n === null) return 
 function span(s) { s = Math.floor(num(s) || 0); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return ((d ? d + " 天 " : "") + (d || h ? h + " 小时 " : "") + (d ? "" : m + " 分")).trim(); }
 function level(rsrp) { return rsrp === null || rsrp === undefined ? 0 : rsrp >= -85 ? 4 : rsrp >= -100 ? 3 : rsrp >= -110 ? 2 : 1; }
 function grade(rsrp) { return rsrp === null || rsrp === undefined ? null : rsrp >= -85 ? ["good", "很强"] : rsrp >= -100 ? ["good", "良好"] : rsrp >= -110 ? ["warn", "偏弱"] : ["bad", "很弱"]; }
-function operators(text) { return String(text || "").split(";").map(e => e.split(",")).filter(f => f.length >= 4).map(f => ({ state: +f[0], name: f[1].replace(/"/g, ""), plmn: f[2].replace(/\D/g, ""), rat: f[3].trim() })); }
+// AT+COPS=? 的结果：(状态,"全名","短名","代码",制式)。真机上有的运营商没有名字，就显示代码
+function operators(text) { return [...String(text || "").matchAll(/\((\d),"([^"]*)","([^"]*)","(\d{5,6})"(?:,(\d+))?\)/g)].map(m => ({ state: +m[1], name: m[2] || m[3] || m[4], plmn: m[4], rat: m[5] || "0" })); }
 // 断开时地址是 "0"，网卡名是 "null"
 const real = v => { const s = String(v ?? "").trim(); return /^(0|null|none|::|0\.0\.0\.0|undefined)?$/i.test(s) ? "" : s; };
 const roamOf = d => { const s = String(d && d.simcard_roam || ""); return /^(international|roaming)/i.test(s) ? "intl" : /^internal/i.test(s) ? "dom" : /^home/i.test(s) ? "home" : ""; };
@@ -450,7 +451,7 @@ function renderLock(n, lte, nr) {
   pairs(n.nr_neighbor_cell).forEach(c => add("nr", "邻区", { ...c, ...nrOf(c.arfcn, prefer) })); pairs(n.lte_neighbor_cell).forEach(c => add("lte", "邻区", { ...c, ...lteOf(c.arfcn) }));
   const lockNr = pairs(n.lock_nr_cell)[0], lockLte = pairs(n.lock_lte_cell)[0], locked = c => { const l = c.rat === "nr" ? lockNr : lockLte; return !!l && l.pci === c.pci && l.arfcn === c.arfcn; };
   if (lockNr) add("nr", "已锁定", { ...lockNr, ...nrOf(lockNr.arfcn, prefer) }); if (lockLte) add("lte", "已锁定", { ...lockLte, ...lteOf(lockLte.arfcn) });
-  if (!$("cells").querySelector("[aria-busy]")) fill($("cells"), table(["来源", "频段", "PCI", "频点", "RSRP", "MHz", ""], rows.map(c => [c.src, (c.rat === "nr" ? "n" : "B") + (c.band ?? "?"), [String(c.pci), locked(c) ? h("span", { class: "badge" }, "已锁") : ""], c.arfcn, rs(c.rsrp), c.mhz, locked(c) ? h("button", { class: "sm", onclick: e => unlock(e.target) }, "解除") : h("button", { class: "sm", disabled: !can(c.rat === "nr" ? "cell_nr" : "cell_lte"), onclick: e => lockCell(e.target, c.rat, c.pci, c.arfcn, c.band) }, "锁定")]), "路由器现在没有报告任何小区"), S.nbrRaw ? h("details", {}, h("summary", { class: "note" }, "扫描返回的原始内容"), h("pre", {}, S.nbrRaw)) : null);
+  if (!$("cells").querySelector("[aria-busy]")) fill($("cells"), table(["来源", "频段", "PCI", "频点", "RSRP", "MHz", ""], rows.map(c => [c.src, (c.rat === "nr" ? "n" : "B") + (c.band ?? "?"), [String(c.pci), locked(c) ? h("span", { class: "badge" }, "已锁") : ""], c.arfcn, rs(c.rsrp), c.mhz, locked(c) ? h("button", { class: "sm", onclick: e => unlock(e.target) }, "解除") : h("button", { class: "sm", disabled: !can(c.rat === "nr" ? "cell_nr" : "cell_lte"), onclick: e => lockCell(e.target, c.rat, c.pci, c.arfcn, c.band) }, "锁定")]), "路由器现在没有报告任何小区"));
   const now = [["5G", pairs(n.lock_nr_cell)[0]], ["4G", pairs(n.lock_lte_cell)[0]]].filter(x => x[1]); $("cellNow").textContent = now.length ? now.map(([r, c]) => `${r} PCI ${c.pci}，频点 ${c.arfcn}`).join("；") : "没有锁定小区"; if (!$("cellOff").hasAttribute("aria-busy")) $("cellOff").disabled = !now.length;
   // 可选频段 = 见过的最全集合，加上原厂网页给这个型号列出的频段。锁窄之后也还能勾回来
   const d = S.bandDef || {}, all = { lte: [n.lte_band, d.default_lte_ext_band_lock], sa: [n.nr5g_sa_band_lock, d.default_nr5g_sa_band_lock], nsa: [n.nr5g_nsa_band_lock, d.default_nr5g_nsa_band_lock] };
@@ -521,7 +522,7 @@ let timer = 0; function loop() { clearTimeout(timer); const s = +$("rate").value
 // ---------------------------------------------------------------- 各页加载
 const LOAD = {
   async imei() { await loadImei(); },
-  async net() { await loadApn(); },
+  async net() { await loadApn(); const r = await api("op_list"); if (r.ok && r.state) S.watchOps(r); },
   async sms() { await loadSms(); }, async dev() { await loadDev(); },
   async data() { const b = await batch(["st_month", "limit", "clearday"]), m = b.st_month || {}, l = b.limit || {}, c = b.clearday || {}, rx = num(m.month_rx_bytes) || 0, tx = num(m.month_tx_bytes) || 0, cap = +l.enable && +l.type === 2 ? num(l.value) : null; fill($("dataTiles"), tile("合计", bytes(rx + tx), cap ? "上限 " + bytes(cap) : "", cap ? 100 * (rx + tx) / cap : null), tile("下载", bytes(rx)), tile("上传", bytes(tx)), tile("连接时长", span(m.month_time))); if (!S.dirty.lim) { $("limOn").checked = !!+l.enable; if (num(l.value)) $("limGb").value = +(l.value / 1024 ** 3).toFixed(2); if (num(l.ratio)) $("limPct").value = l.ratio; } if (!S.dirty.clr) { $("clrOn").checked = !!+c.enable; $("clrDay").value = c.clearday || 1; } },
   async tool() { await loadTtl(); },
@@ -619,27 +620,41 @@ function bind() {
   on("cSet", b => lockCell(b, $("cRat").value, $("cPci").value, $("cArfcn").value, $("cBand").value)); $("cRat").addEventListener("change", () => { $("cBandL").hidden = $("cRat").value === "lte"; }); $("cArfcn").addEventListener("change", () => { if ($("cRat").value === "nr" && !$("cBand").value) { const f = nrOf($("cArfcn").value, listOf(S.net.nr5g_sa_band_lock)); if (f && f.band) $("cBand").value = f.band; } });
   on("cellOff", unlock);
   on("resetLocks", b => change(b, { ask: ["恢复默认锁定设置？", "频段锁和小区锁都会清掉，会重新搜网。", "恢复"], send: () => api("reset_locks"), check: async () => { const n = await readNet(); return !pairs(n.lock_nr_cell).length && !pairs(n.lock_lte_cell).length; }, done: "已恢复默认" }).then(() => { S.dirty = {}; }));
-  on("nbrScan", async b => {
-    if (!await ask("扫描邻区？", "扫描时可能断网，大约 30 秒。", "扫描")) return; busy(b, true); S.nbrRaw = "";
-    const count = () => pairs(S.net.lte_neighbor_cell).length + pairs(S.net.nr_neighbor_cell).length, r = await api("nbr_scan");
-    if (r.ok) { for (let i = 0; i < 9; i++) { await wait(3000); await readNet(); render(); b.textContent = `扫描中，邻区 ${count()} 个`; } const x = await batch(["nbr_lte", "nbr_nr"]), raw = d => d ? Object.values(d).map(v => typeof v === "string" ? v : JSON.stringify(v)).filter(Boolean).join("\n") : ""; S.nbrRaw = [raw(x.nbr_lte), raw(x.nbr_nr)].filter(Boolean).join("\n"); toast(count() ? `扫描结束，路由器报告了 ${count()} 个邻区` : "扫描结束，路由器没有报告邻区"); } else oops("没有成功：" + r.error);
-    b.textContent = "扫描邻区"; busy(b, false); refresh(true);
+  on("nbrRefresh", async b => {    // 只重新读一次。固件的“扫描邻区”接口不能用，原因见 advd.pl 的 %U
+    busy(b, true); await readNet(); render(); const n = pairs(S.net.lte_neighbor_cell).length + pairs(S.net.nr_neighbor_cell).length;
+    toast(n ? `路由器报告了 ${n} 个邻区` : "路由器现在没有报告邻区"); busy(b, false);
   });
   on("dataRe", b => dataOn() ? change(b, { ask: ["重新拨号？", "会断网几秒，通常会换一个 IP。", "重拨"], send: () => api("data_redial", {}, 90000), check: async () => wanUp(await readWan()), done: "已重新连接" }) : oops("移动数据是关的，不需要重拨。"));
   $("dial").addEventListener("change", e => { const v = +e.target.value; e.target.blur(); S.conf && S.conf(e.target, { connect_mode: v }, v ? null : ["改成手动拨号？", "断线后不会自己连回来。", "改成手动"], v ? "已改成自动拨号" : "已改成手动拨号").then(() => render()); });
   on("apnAdd", async b => { const name = $("apnName").value.trim(), apn = $("apnApn").value.trim(); if (!name || !apn) return oops("名称和 APN 都要填。"); await change(b, { send: () => api("apn_add", { profilename: name, wanapn: apn, pdpType: $("apnPdp").value }), check: async () => ((await batch(["apn_manu"])).apn_manu?.apnListArray || []).some?.(a => a.profilename === name), done: "已保存，点“使用”才会生效" }); loadApn(); });
   on("apnAuto", b => change(b, { ask: ["改回自动 APN？", "会重新拨号。", "改回"], send: () => api("apn_mode_set", { apn_mode: 0 }), check: async () => +(await batch(["apn_mode"])).apn_mode?.apn_mode === 0 }).then(loadApn));
   const ST = { 1: "可用", 2: "当前", 3: "禁止" }, RAT = { 0: "2G", 2: "3G", 7: "4G", 13: "4G", 9: "5G", 11: "5G", 12: "5G" };
-  // 搜索和注册的结果都看路由器报告的状态，和原厂网页一样。不看状态会把上一次的旧结果当成新的
+  // 注册的结果看路由器报告的状态，和原厂网页一样
   const reg = (b, o) => change(b, { ask: ["注册到 " + o.name + "？", "最多等 2 分钟。注册不上会没有网络，可以改回自动选择。", "注册"], send: async () => {
     const r = await api("register", { m_mcc_mnc: o.plmn, m_rat: o.rat }, 60000); if (!r.ok) return r;
     for (let i = 0; i < 40; i++) { await wait(3000); const x = (await batch(["reg_result"])).reg_result, v = String(x && x.m_netselect_result || ""); if (/success/.test(v)) return { ok: 1 }; if (/fail/.test(v)) return { ok: 0, error: "运营商没有接受注册。可以点“自动选择”恢复" }; }
     return { ok: 0, error: "2 分钟没有结果。可以点“自动选择”恢复" }; }, done: "已注册到 " + o.name });
-  on("opScan", async b => {
-    if (!await ask("搜索运营商？", "要一到三分钟，期间断网。", "搜索")) return; busy(b, true); fill($("opList")); $("opNote").textContent = "正在搜索"; const r = await api("scan_start", {}, 60000); let list = null, err = r.ok ? "超过 4 分钟没有结果，请再试一次" : r.error;
-    if (r.ok) for (let i = 0; i < 80; i++) { await wait(3000); const v = String(((await batch(["scan_status"])).scan_status || {}).m_netselect_status || "manual_selecting"); if (/fail/.test(v)) { err = "路由器报告搜索失败，请再试一次"; break; } if (v !== "manual_selecting") { const x = (await batch(["scan_list"])).scan_list; list = operators(x && x.m_netselect_contents); break; } $("opNote").textContent = `正在搜索，已过 ${(i + 1) * 3} 秒`; }
-    busy(b, false); $("opNote").textContent = list ? `找到 ${list.length} 个` : err; if (!list) return;
+  // 搜索在路由器上单独跑，刷新或关掉网页都不影响；回到这一页会接着显示
+  S.watchOps = async first => {
+    const b = $("opScan"); if (b.hasAttribute("aria-busy")) return; busy(b, true);
+    try {
+      for (;;) {
+        const r = first || await api("op_list"); first = null;
+        if (r.ok && r.state !== "run") { showOps(r); break; }
+        $("opNote").textContent = r.ok ? `正在搜索，已过 ${r.secs} 秒` : "暂时读不到进度，会继续试"; await wait(3000);
+      }
+    } finally { busy(b, false); refresh(true); }
+  };
+  const showOps = r => {
+    if (r.state === "") return; const min = Math.floor(r.secs / 60), list = operators(r.text), bad = r.data === "0" ? "移动数据没有自动恢复，请到上面打开。" : "";
+    if (r.state !== "done") { fill($("opList")); $("opNote").textContent = (r.state === "lost" ? "搜索中断了，请再试一次。" : `没有搜到：${r.text}。`) + bad; return; }
+    $("opNote").textContent = `找到 ${list.length} 个` + (min > 5 ? `（${min} 分钟前搜的）。` : "。") + bad;
     fill($("opList"), table(["运营商", "代码", "制式", "状态", ""], list.map(o => [o.name, o.plmn, RAT[o.rat] || o.rat, ST[o.state] || "未知", h("button", { class: "sm", disabled: o.state === 3 || !can("register"), onclick: e => reg(e.target, o) }, "注册")]), "没有找到运营商"));
+  };
+  on("opScan", async b => {
+    if (!await ask("搜索运营商？", "通常要一到两分钟，最长六分钟。期间断网，搜完会恢复原来的移动数据。", "搜索")) return;
+    fill($("opList")); const r = await api("op_scan"); if (!r.ok && !/已经在搜索/.test(r.error || "")) { $("opNote").textContent = "没有开始：" + r.error; return; }
+    await S.watchOps();
   });
   on("opAuto", b => change(b, { send: () => api("register_auto", { net_select: S.net.net_select || "NETWORK_auto" }), check: async () => (await readNet()).net_select_mode !== "manual_select", done: "已改回自动选择" }));
   $("smsText").addEventListener("input", () => { const t = $("smsText").value, u = smsType(t) === "UNICODE", one = u ? 70 : 160, many = u ? 67 : 153; $("smsCount").textContent = t ? `${t.length} 字，${t.length <= one ? 1 : Math.ceil(t.length / many)} 条` : ""; });
@@ -697,7 +712,7 @@ function showLogin(msg) { token = ""; sessionStorage.removeItem("adv2"); clearTi
 async function start() {
   const c = await api("caps"); if (!c.ok) return token ? showLogin(c.error) : undefined;
   S.caps = c; $("login").style.display = "none"; $("app").hidden = false;
-  gate("modeSet", "set_mode"); gate("cSet", "cell_nr"); gate("nbrScan", "nbr_scan"); gate("resetLocks", "reset_locks"); gate("dataRe", "data_set"); gate("dial", "data_conf"); gate("opAuto", "register_auto"); gate("apnAdd", "apn_add"); gate("apnAuto", "apn_mode_set"); gate(["opScan"], "scan_start"); gate("smsSend", "sms_send"); gate("smsDel", "sms_del"); gate("smsReadBtn", "sms_read"); gate("limSet", "limit_set"); gate("clrSet", "clearday_set"); gate("calSet", "calib_set"); gate("reboot", "reboot");
+  gate("modeSet", "set_mode"); gate("cSet", "cell_nr"); gate("resetLocks", "reset_locks"); gate("dataRe", "data_set"); gate("dial", "data_conf"); gate("opAuto", "register_auto"); gate("apnAdd", "apn_add"); gate("apnAuto", "apn_mode_set"); gate("smsSend", "sms_send"); gate("smsDel", "sms_del"); gate("smsReadBtn", "sms_read"); gate("limSet", "limit_set"); gate("clrSet", "clearday_set"); gate("calSet", "calib_set"); gate("reboot", "reboot");
   if (!c.at) { $("atSend").disabled = true; $("atOut").textContent = "找不到 v1 的 AT 实现，AT 命令不可用。"; } if (!c.ttl) $("ttlSet").disabled = true;
   $("trialNote").hidden = !c.trial; if (!CH[0].draw) CH.forEach(x => { x.draw = chart($("charts"), ...x.c); });
   go(S.tab); const b = await batch(["sim", "version"]); S.sim = b.sim; S.ver = b.version; await refresh(true); loop(); watch();

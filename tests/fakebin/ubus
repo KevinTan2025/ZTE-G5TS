@@ -20,7 +20,7 @@ DEFAULT = {
     "limit": {"cid": 1, "enable": 0, "type": 2, "value": "0", "ratio": 0, "overflow": 0}, "clearday": {"cid": 1, "enable": 1, "clearday": 1},
     "month": {"cid": 1, "month_time": 534070, "month_tx_bytes": 1449855266, "month_rx_bytes": 200924105000},
     "apn_mode": 0, "apn": [], "night": {"switch": "0", "starttime": "22:00", "endtime": "7:00", "is_nightmode": "0"},
-    "scan": ["manual_selecting", ""], "reg": "", "host": "<img src=x onerror=alert(1)>",
+    "reg": "", "host": "<img src=x onerror=alert(1)>",
     "sms": [{"id": 3, "number": "+60120000000", "content": "4F60597DFF0C6D4B8BD5", "date": "26,12,22,13,05,09,+32", "tag": "1"},
             {"id": 2, "number": "0032003200310031", "content": "00480065006C006C006F", "date": "26,12,21,09,00,00,+32", "tag": "0"},
             {"id": 1, "number": "Info", "content": "qk3vZ0m1Yb7Jw5x9P0aRrA8sT2uVwXyZ==", "date": "26,12,20,09,00,00,+32", "tag": "0"}],
@@ -97,8 +97,6 @@ def wwan(a):
 def wwan_get(a):
     return S["wwan"] if S["wwan"]["connect_status"] != "disconnected" else {**S["wwan"], **DOWN}
 
-def scan(a): S["scan"] = ["manual_search_done", '2,"Demo",50219,12;1,"Other","50212",7;']
-def scan_nbr(a): N["lte_neighbor_cell"] = "301,1300;24,2850;"
 
 def register(a):
     ok = MODE != "reg_fail"
@@ -144,13 +142,9 @@ M = {
     (NW, "nwinfo_lock_nr_cell"): (("lock_nr_pci", "lock_nr_earfcn", "lock_nr_cell_band"), cell_nr),
     (NW, "nwinfo_lock_lte_cell"): (("lock_lte_pci", "lock_lte_earfcn"), cell_lte),
     (NW, "nwinfo_reset_band_cell_setting"): ((), reset),
-    (NW, "nwinfo_scan_nbr"): ((), scan_nbr),
     (NW, "nwinfo_get_lte_nbr_contents"): ((), lambda a: {"lte_nbr_contents": ""}),
     (NW, "nwinfo_get_nr5g_nbr_contents"): ((), lambda a: {"nr5g_nbr_contents": ""}),
-    (NW, "nwinfo_manual_scan"): ((), scan),
     (NW, "nwinfo_manual_register"): (("m_mcc_mnc", "m_rat"), register),
-    (NW, "nwinfo_m_netselect_status"): ((), lambda a: {"m_netselect_status": S["scan"][0]}),
-    (NW, "nwinfo_m_netselect_contents"): ((), lambda a: {"m_netselect_contents": S["scan"][1]}),
     (NW, "nwinfo_m_netselect_result"): ((), lambda a: {"m_netselect_result": S["reg"]}),
     (DA, "get_wwaniface"): (WEB, wwan_get),
     (DA, "set_wwaniface"): (WEB + ("enable", "connect_mode", "roam_enable"), wwan),

@@ -27,7 +27,7 @@ const step = async (name, fn) => { const t = Date.now(); try { await fn(); conso
       await step("取消正在用的频段会提醒，也能撤销", async () => { await p.uncheck("#bSa input[value='78']"); await p.click("[data-band=sa]"); await p.locator("#askB", { hasText: "你正在用的 n78 没有勾选" }).waitFor(); await p.click("#askN"); assert.equal(await p.isChecked("#bSa input[value='78']"), false, "取消后，刚才的勾选不能丢"); await p.click("[data-undo=sa]"); await p.waitForFunction(() => document.querySelector("#bSa input[value='78']").checked); await p.click("[data-all=lte]"); await p.locator("#nLte", { hasText: "还没有应用" }).waitFor(); await p.click("[data-undo=lte]"); });
       await step("恢复默认", async () => { await p.click("#resetLocks"); await yes(p); await said(p, "已恢复默认"); await p.waitForFunction(() => document.querySelector("#bLte input[value='38']").checked); });
       await step("切换网络制式", async () => { await p.selectOption("#mode", "Only_5G"); await p.click("#modeSet"); await yes(p); await p.waitForFunction(() => S.net.net_select === "Only_5G"); });
-      await step("扫描邻区", async () => { await fast(p); await p.click("#nbrScan"); await yes(p); await said(p, "扫描结束"); await p.locator("#cells tr", { hasText: "2850" }).waitFor(); });
+      await step("刷新邻区只读取，不扫描", async () => { await p.click("#nbrRefresh"); await said(p, "路由器报告了 3 个邻区"); await p.locator("#cells tr", { hasText: "301" }).waitFor(); });
     },
     async net(p) {
       const sw = async (box, name, on) => p.locator(`${box} [data-sw="${name}"][aria-checked=${on}]:not([aria-busy])`).waitFor(), tap = (box, name) => p.click(`${box} [data-sw="${name}"]`);

@@ -227,7 +227,7 @@ def main():
         return f"下载 {d:.0f} Mbps，上传 {n * 8e-6 / (time.time() - t):.0f} Mbps"
     R.test(G, "内网测速", speed)
 
-    NAMES = {"netinfo": "网络和信号", "nbr_lte": "4G 邻区列表", "nbr_nr": "5G 邻区列表", "scan_status": "搜网状态", "scan_list": "搜网结果", "reg_result": "注册结果", "wwan": "移动数据",
+    NAMES = {"netinfo": "网络和信号", "nbr_lte": "4G 邻区列表", "nbr_nr": "5G 邻区列表", "reg_result": "注册结果", "wwan": "移动数据",
              "st_month": "本月流量", "st_live": "实时速率", "limit": "流量上限", "clearday": "清零日", "sim": "SIM 状态", "imei": "IMEI（只核对格式，不写进报告）", "router": "路由器状态", "users": "设备数量", "lan_list": "有线设备",
              "wifi_list": "无线设备", "offline_list": "离线设备", "wlan": "WiFi 状态", "wifi_2g": "2.4G 开关", "wifi_5g": "5G 开关", "thermal": "温度", "thermal_pol": "温控策略", "led": "指示灯", "led_night": "夜间熄灯",
              "apn_mode": "APN 模式", "apn_manu": "手动 APN", "apn_auto": "自动 APN", "sms_list": "短信列表", "sms_cap": "短信容量", "version": "固件版本", "band_default": "默认频段"}
@@ -482,18 +482,18 @@ def main():
         R.test("断网测试", "开关 2.4G WiFi", wifi)
     if a.scan:
         def scan():
-            R.need("scan_start", "scan_status", "scan_list")
-            R.call("scan_start")
-            st = lambda: str(R.read("scan_status").get("m_netselect_status") or "manual_selecting")
-            time.sleep(min(3, MAX_WAIT / 10))
-            try:
-                if not R.until(lambda: st() != "manual_selecting", 240):
-                    raise Fail("4 分钟内没有结果")
-                if "fail" in st():
-                    raise Fail("路由器报告搜索失败")
-                return f"找到 {len(re.findall(r'[0-9]+,[^,;]*,.?[0-9]{5,6}', R.read('scan_list').get('m_netselect_contents', '')))} 个"
-            finally:
-                R.call("register_auto", net_select=before["net_select"])
+            R.call("op_scan")
+            while True:    # 后台最长 420 秒会自己报告中断，所以这里不另外设时限
+                r = R.call("op_list")
+                if r["state"] != "run":
+                    break
+                time.sleep(2)
+            if r["state"] != "done":
+                raise Fail(r["text"] or "搜索中断了")
+            if r["data"] == "0":
+                raise Fail("搜到了，但移动数据没有恢复")
+            n = len(set(re.findall(r'"(\d{5,6})"', r["text"])))
+            return f"{r['secs']} 秒，找到 {n} 家运营商" if n else (BAD, "没有找到运营商")
         R.test("断网测试", "搜索运营商", scan)
     if a.sms_to:
         def sms():

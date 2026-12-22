@@ -19,7 +19,7 @@ my $PROC  = $ENV{ADV_PROC} || '/proc';
 my $SYSFS = $ENV{ADV_SYS} || '/sys';
 my $ZIMEI = $ENV{ADV_ZIMEI} || '/etc/zimei';  # 自定义 IMEI 的辅助脚本和目标值（2333、2334 共用）
 my $ZLOG  = $ENV{ADV_ZIMEI_LOG} || '/tmp/zimei.log';
-my $VERSION = '2.1.4';
+my $VERSION = '2.1.5';
 my $SESSION_TTL = 12 * 3600;
 my $MAX_BODY = 65536;
 mkdir $TMP, 0700 unless -d $TMP;
@@ -51,8 +51,6 @@ my %U = (
     netinfo      => ['r', $NW, 'nwinfo_get_netinfo'],
     nbr_lte      => ['r', $NW, 'nwinfo_get_lte_nbr_contents'],
     nbr_nr       => ['r', $NW, 'nwinfo_get_nr5g_nbr_contents'],
-    scan_status  => ['r', $NW, 'nwinfo_m_netselect_status'],
-    scan_list    => ['r', $NW, 'nwinfo_m_netselect_contents'],
     reg_result   => ['r', $NW, 'nwinfo_m_netselect_result'],
     wwan         => ['r', $DA, 'get_wwaniface', @WEB],
     st_month     => ['r', $DA, 'get_wwandst', @WEB, ['type', 'I', 2]],
@@ -99,8 +97,9 @@ my %U = (
     cell_nr      => ['w', $NW, 'nwinfo_lock_nr_cell', ['lock_nr_pci', 's', '^\d{1,4}$'],
                      ['lock_nr_earfcn', 's', '^\d{1,7}$'], ['lock_nr_cell_band', 's', '^\d{1,3}$']],
     reset_locks  => ['w', $NW, 'nwinfo_reset_band_cell_setting'],
-    nbr_scan     => ['w', $NW, 'nwinfo_scan_nbr'],
-    scan_start   => ['w', $NW, 'nwinfo_manual_scan'],
+    # 不要加 nwinfo_scan_nbr（扫描邻区）：它在这款芯片上什么都不做，还会在固件进程里留下一个标志，
+    # 之后 nwinfo_manual_scan 每次都直接返回，状态一直是 manual_selecting，重启路由器才恢复。
+    # 所以搜索运营商也不用 nwinfo_manual_scan，见下面的 ops_start
     register     => ['w', $NW, 'nwinfo_manual_register', ['m_mcc_mnc', 's', '^\d{5,6}$'], ['m_rat', 's', '^\d{1,2}$']],
     # 改回自动选网 = 把当前制式原样再设一次。原厂没有别的入口，net_select_mode 这个参数固件也不认
     register_auto => ['w', $NW, 'nwinfo_set_netselect',
@@ -630,6 +629,76 @@ sub at {
     return '{"ok":1,"data":' . clean_utf8($res) . '}';
 }
 
+# ---------------------------------------------------------------- 搜索运营商
+# 做法和固件自己的搜索一样：断开数据，等模块空闲，再给 atserver 发 AT+COPS=?，最长 300 秒。
+# v1 的 AT 实现只等三十几秒，不够用，所以这里自己连 atserver。
+# 单独跑一个进程，关掉网页也会做完。状态写在 $TMP/ops：状态|开始时间|数据恢复了没有|结果
+my $OPS_MAX = 420;
+
+# atserver 的消息：0 起 2 字节长度，8 起 8 字节超时毫秒数，16 起是正文，一共 616 字节；回复的头也是 16 字节
+sub at_long {
+    my ($cmd, $secs) = @_;
+    $cmd .= "\r\n";
+    socket(my $s, 1, 1, 0) or return undef;    # AF_UNIX，SOCK_STREAM
+    connect($s, pack('S', 1) . ($ENV{ADV_AT_SOCK} || '/tmp/AT_SERVER_MSG') . "\0") or return undef;
+    my $msg = "\0" x 616;
+    substr($msg, 0, 2) = pack('v', length $cmd);
+    substr($msg, 8, 8) = pack('Q<', $secs * 1000);
+    substr($msg, 16, length $cmd) = $cmd;
+    syswrite($s, $msg) == 616 or return undef;
+    my ($got, $end) = ('', time + $secs + 5);
+    while (time < $end && (length $got < 16 || length $got < 16 + unpack('v', $got))) {
+        my $r = '';
+        vec($r, fileno $s, 1) = 1;
+        next unless select($r, undef, undef, 1) > 0;
+        sysread($s, $got, 4096, length $got) or last;
+    }
+    return length $got > 16 ? substr($got, 16, unpack 'v', $got) : undef;
+}
+
+sub ops_read {
+    my ($st, $t, $data, $text) = split /\|/, (slurp("$TMP/ops", 16384) || ''), 4;
+    return ('', 0, '', '') unless defined $text;
+    my $secs = time - $t;
+    $st = 'lost' if $st eq 'run' && ($secs > $OPS_MAX || $secs < 0);    # 进程没了
+    return ($st, $secs, $data, $text);
+}
+
+sub ops_busy { return (ops_read())[0] eq 'run' }
+
+sub ops_state {
+    my ($st, $secs, $data, $text) = ops_read();
+    return '{"ok":1,"state":' . jstr($st) . qq(,"secs":$secs,"data":) . jstr($data) . ',"text":' . jstr($text) . '}';
+}
+
+sub ops_start {
+    return fail('已经在搜索了，请等它结束') if ops_busy();
+    my $t = time;
+    my $note = sub { spew("$TMP/ops", "$_[0]|$t|$_[1]|$_[2]") };
+    $note->('run', '', '') or return fail('写不了状态文件');
+    my $pid = fork;
+    if (!defined $pid) { $note->('fail', '', '路由器没有启动搜索进程'); return fail('路由器没有启动搜索进程') }
+    return '{"ok":1}' if $pid;
+    setpgrp(0, 0);
+    alarm 0;
+    $SIG{HUP} = $SIG{PIPE} = 'IGNORE';
+    open(STDIN, '<', '/dev/null'); open(STDOUT, '>', '/dev/null'); open(STDERR, '>', '/dev/null');
+    my $w = wan_state();
+    my ($st, $text) = ('fail', '');
+    if ($w && $w->{up} && data_off() !~ /^\{"ok":1/) { $text = '移动数据没有断开，所以没有搜索' }
+    else {
+        sleep(defined $ENV{ADV_OPS_IDLE} ? $ENV{ADV_OPS_IDLE} : 10) if $w && $w->{up};    # 固件也是断开后再等 10 秒
+        my $r = at_long('AT+COPS=?', 300);
+        if (defined $r && $r =~ /^\+COPS:\s*(.*?)\s*$/m) { ($st, $text) = ('done', $1) }
+        elsif (defined $r) { $r =~ s/\s+/ /g; $text = '模块没有返回运营商列表：' . substr($r, 0, 200) }
+        else { $text = '模块没有回应' }
+    }
+    # 原来开着的数据才恢复；用户本来就开着，所以漫游时也照原样打开
+    my $back = !$w || !$w->{up} ? '' : data_on(1) =~ /^\{"ok":1/ ? 1 : 0;
+    $note->($st, $back, clean_utf8($text));
+    exit 0;
+}
+
 # ---------------------------------------------------------------- 自定义 IMEI
 # 2333 的自定义 IMEI 页和开机脚本用的是 /etc/zimei：
 #   atprobe.pl  经 atserver 发 AT+CGSN=<IMEI>（写 modem）
@@ -850,6 +919,8 @@ sub act {
         @names = @names[0 .. 19] if @names > 20;
         return '{"ok":1,"data":{' . join(',', map { jstr($_) . ':' . ubus($_, $p) } @names) . '}}';
     }
+    # 搜索时模块只认这一条命令；这时改网络设置，会和它、和随后的数据恢复打架
+    return fail('正在搜索运营商，请等它结束再试') if $a =~ /^(?:at|cesq|qci|imei_set|register|register_auto|set_mode|reset_locks|apn_use|apn_mode_set|(?:cell|band|data)_\w+)$/ && ops_busy();
     if ($a eq 'data_on')     { audit('data_on' . ($p->{roam_ok} ? ' roam_ok' : '')); return data_on(($p->{roam_ok} || '') eq '1') }
     if ($a eq 'data_off')    { audit($a); return data_off() }
     if ($a eq 'data_redial') { audit($a); return data_redial() }
@@ -887,6 +958,8 @@ sub act {
     if ($a eq 'ttl_off') { audit('ttl_off'); return ttl_change('off') }
     return imei_info() if $a eq 'imei_info';
     if ($a eq 'imei_set') { audit('imei_set'); return imei_set($p->{imei}) }
+    return ops_state() if $a eq 'op_list';
+    if ($a eq 'op_scan') { audit('op_scan'); return ops_start() }
     return at('AT+CESQ') if $a eq 'cesq';    # 界面自动读信号用，不写操作记录
     return at(($p->{rat} || '') eq 'nr' ? 'AT+C5GQOSRDP' : 'AT+CGEQOSRDP') if $a eq 'qci';    # 只读。数据没连上时模块会报错
     if ($a eq 'at')      { audit('at ' . (defined $p->{cmd} ? $p->{cmd} : '')); return at($p->{cmd}) }

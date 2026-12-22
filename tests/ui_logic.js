@@ -29,7 +29,7 @@ eq([null, undefined, -64, -85, -86, -100, -110, -111].map(f.level), [0, 0, 4, 4,
 eq(f.qos("AT+CGEQOSRDP\r\n+CGEQOSRDP: 1,9,0,0,0,0,150000,50000\r\n+CGEQOSRDP: 2,5\r\nOK"), [{ cid: 1, qci: 9, dl: 150000, ul: 50000 }, { cid: 2, qci: 5, dl: null, ul: null }]);
 eq(f.qos(JSON.stringify({ text: "AT+C5GQOSRDP\r\n+C5GQOSRDP: 1,8,,,,,500000,50000\r\nOK" })), [{ cid: 1, qci: 8, dl: 500000, ul: 50000 }]); eq(f.qos("+CGEQOSRDP: ()"), []); eq(f.qos("+CME ERROR: unspecified GPRS error"), []); eq(f.qos("+CGEQOSRDP: 1,0"), []); eq(f.qciText(9), "9（上网，优先级最低）"); eq(f.qciText(82), "82");
 eq(f.mbps(12.5e6), "100 Mbps"); eq(f.bytes(1536), "1.50 KB"); eq(f.bytes(0), "0 B"); eq(f.bytes(null), "—");
-eq(f.operators('2,"Telekom.de",26201,7;1,"vodafone","26202",12;'), [{ state: 2, name: "Telekom.de", plmn: "26201", rat: "7" }, { state: 1, name: "vodafone", plmn: "26202", rat: "12" }]);
+eq(f.operators('(2,"MY MAXIS","MY MAXIS","50212",11),(3,"unifi","unifi","502153",7),(1,"","","502159",11),,(0-4),(0-2)'), [{ state: 2, name: "MY MAXIS", plmn: "50212", rat: "11" }, { state: 3, name: "unifi", plmn: "502153", rat: "7" }, { state: 1, name: "502159", plmn: "502159", rat: "11" }]); eq(f.operators(""), []);
 eq(f.unhex(f.hexOf("echo 中文")), "echo 中文"); eq(f.sig("0", -150, -1), null); eq(f.sig("-87", -150, -1), -87);
 // 下面的值都在真机上见过
 eq(f.pairs("65535,65535;"), []); eq(f.pairs("65535,65535;186,2850;"), [{ pci: 186, arfcn: 2850 }]);

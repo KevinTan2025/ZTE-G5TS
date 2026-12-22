@@ -67,7 +67,7 @@ class T(unittest.TestCase):
     def test_caps(self):
         c = self.ok("caps")["calls"]
         self.assertEqual(c["netinfo"]["have"], 1)
-        self.assertEqual((c["nbr_scan"]["have"], c["led"]["have"], c["thermal"]["have"]), (1, 0, 0))
+        self.assertEqual((c["register"]["have"], c["led"]["have"], c["thermal"]["have"]), (1, 0, 0))
         self.assertEqual([k for k, v in c.items() if v["unknown_args"]], [])
         self.assertEqual(self.ok("caps")["imei"], 1)
 
@@ -132,8 +132,6 @@ class T(unittest.TestCase):
         self.assertFalse([c for c in sent() if c.get("enable") == 0 and c.get("connect_mode") == 0], "真机会拒绝这种写法")
 
     def test_operator(self):
-        self.assertEqual(self.ok("scan_status")["data"]["m_netselect_status"], "manual_selecting")
-        self.ok("scan_start"); self.assertNotEqual(self.ok("scan_status")["data"]["m_netselect_status"], "manual_selecting")
         self.ok("register", m_mcc_mnc="50212", m_rat="7"); self.assertEqual(self.ok("reg_result")["data"]["m_netselect_result"], "manual_success")
         self.bad("register_auto"); self.ok("register_auto", net_select="NETWORK_auto"); self.assertEqual(self.ok("netinfo")["data"]["net_select_mode"], "")
         self.ok("register", m_mcc_mnc="50219", m_rat="12"); self.ok("register_auto", net_select="NETWORK_auto")
@@ -298,6 +296,32 @@ class Fresh(unittest.TestCase):
             self.assertEqual(p.login()["ok"], 1)
         finally:
             os.close(r)
+            p.stop()
+
+    def test_operator_search(self):
+        p = Panel(23418, ADV_WAN_WAIT="4").start()
+        def search():
+            self.assertEqual(p.api("op_scan")["ok"], 1)
+            for a, k in (("op_scan", {}), ("at", {"cmd": "AT"}), ("data_on", {}), ("set_mode", {"net_select": "Only_LTE"})):
+                r = p.api(a, **k); self.assertEqual(r["ok"], 0, a); self.assertIn("搜索", r["error"])
+            for _ in range(60):
+                r = p.api("op_list")
+                if r["state"] != "run":
+                    return r
+                time.sleep(0.2)
+            self.fail("搜索没有结束")
+        try:
+            p.login(); W = lambda: p.api("wwan")["data"]
+            self.assertEqual(p.api("op_list")["state"], "")
+            r = search(); self.assertEqual((r["state"], r["data"], W()["enable"]), ("done", "1", 1)); self.assertIn('"50212",7', r["text"]); self.assertNotIn("OK", r["text"])
+            self.assertEqual(p.at_got, [("AT+COPS=?", 300000)])    # 真机搜了 96 秒，超时要给够
+            sent = [c[2]["enable"] for c in p.state()["calls"] if c[1] == "set_wwaniface"]; self.assertEqual(sent, [0, 1])
+            p.api("data_off"); r = search(); self.assertEqual((r["state"], r["data"], W()["enable"]), ("done", "", 0))    # 本来关着的数据不能打开
+            p.at_reply = "\r\n+CME ERROR: 30\r\n"; r = search(); self.assertEqual(r["state"], "fail"); self.assertIn("CME ERROR: 30", r["text"])
+            (p.tmp / "run/ops").write_text(f"run|{int(time.time()) - 900}||"); self.assertEqual(p.api("op_list")["state"], "lost"); self.assertEqual(p.api("at", cmd="AT")["ok"], 1)
+            # 固件的“扫描邻区”调用一次，它自己的搜索就会坏到重启为止，所以这两个接口都不能用
+            self.assertFalse({"nwinfo_scan_nbr", "nwinfo_manual_scan"} & {c[1] for c in p.state()["calls"]}); self.assertEqual((p.api("nbr_scan")["ok"], p.api("scan_start")["ok"]), (0, 0))
+        finally:
             p.stop()
 
     def test_roaming_needs_explicit_consent(self):
