@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "Dec 22 13:00:00 router daemon.info test: 系统日志"

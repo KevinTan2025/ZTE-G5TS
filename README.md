@@ -1,0 +1,180 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.webp">
+  <img src="docs/images/banner-light.webp" alt="ZTE G5TS 高级后台" width="100%">
+</picture>
+
+![设备](https://img.shields.io/badge/设备-ZTE_G5TS-1f2028?style=flat-square)
+![后端](https://img.shields.io/badge/后端-Perl_+_busybox-127369?style=flat-square)
+![前端](https://img.shields.io/badge/前端-单个_HTML-bd2c5d?style=flat-square)
+![依赖](https://img.shields.io/badge/外部依赖-无-176a8f?style=flat-square)
+
+**给已经拿到 root 的中兴 G5TS 用的网页后台**
+
+[安装](#-安装) · [真机验证](#-真机验证) · [功能对照表](docs/FEATURES.md) · [安全](#-安全)
+
+</div>
+
+> [!IMPORTANT]
+> **2.0 还没有在真机上完整验证。** 代码、界面、安装和换回都在模拟环境里测过，模拟的数据来自公开项目里的 G5TS 样本。
+> 真机支持哪些功能，以 [`tools/verify.py`](tools/verify.py) 跑出来的报告为准。
+
+## 🖼 预览
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
+  <img src="docs/images/home-light.webp" alt="状态页">
+</picture>
+
+首页的画会跟着真实状态变：信号越好，电波亮得越多；没有注册上网络时，指示灯只亮一颗；深色模式是夜景。
+
+<details>
+<summary><b>锁频锁站</b></summary>
+
+![锁频锁站](docs/images/lock.webp)
+
+</details>
+
+<details>
+<summary><b>手机上的样子</b></summary>
+
+![手机界面](docs/images/mobile.webp)
+
+</details>
+
+<sub>截图里是测试环境的示例数据。</sub>
+
+## ⚙️ 功能
+
+### 📶 网络与信号
+
+| 功能 | 说明 |
+|---|---|
+| 实时状态 | 4G 和 5G 载波、频段、PCI、频点、带宽、RSRP、RSRQ、SINR，带曲线 |
+| 锁小区 | 从当前小区和邻区里点选，或手动填写；锁上后 60 秒连不上会自动解除 |
+| 锁频段 | 4G、5G SA、5G NSA 分开勾选 |
+| 网络制式 | 自动、4G + 5G、NSA、仅 SA、仅 4G |
+| 运营商和 APN | 搜索并注册运营商；新增、切换、删除不需要密码的 APN |
+| 移动数据 | 开关、重新拨号、数据漫游开关 |
+
+### 💬 短信与命令
+
+| 功能 | 说明 |
+|---|---|
+| 短信 | 收、发、标为已读、删除，中文和长短信都可以 |
+| AT 命令 | 常用查询有按钮，也可以自己输入 |
+| Root 终端 | 每条命令单独执行，会记住当前目录，超时自动终止 |
+
+### 🧰 系统与自动化
+
+| 功能 | 说明 |
+|---|---|
+| 固定 TTL | IPv4 和 IPv6 一起设置，重启后自动恢复 |
+| 定时任务 | 按星期和时间重启、重拨、切换制式、开关 WiFi 或执行命令 |
+| 自启脚本 | 开机后以 root 执行一次 |
+| 流量 | 本月用量、上限提醒、清零日、校准 |
+| 设备与 WiFi | 在线和离线设备、改名、分频段开关 WiFi |
+| 其他 | 内网测速、指示灯、日志、改口令、接口支持情况 |
+
+**所有写操作都会再读一遍设置。** 路由器说“成功”但设置没有变，页面会直接告诉你没有生效。固件里没有的接口，对应的按钮是灰的。
+
+和 UFI-TOOLS 的逐项对照、每一项的依据和验证状态，见 [docs/FEATURES.md](docs/FEATURES.md)。
+
+## 📦 安装
+
+需要一台连着路由器的电脑（有 Python 3），以及能取得临时 root 的 `rootctl.py`。`rootctl.py` 不在这个仓库里。
+
+**安装前会先自动备份到你的电脑。** 现有后台、`/etc/rc.local` 和原厂设置 `/etc/config` 会存到 `~/G5TS-backups`，并逐个校验；备份不完整就不安装。整个过程不刷机，不改固件分区。
+
+**1. 先装试用版。** 它装在 `/etc/adv2`，用 2334 端口，和原来的 2333 后台互不影响，路由器重启后不会自己启动。
+
+```bash
+G5TS_PW='原厂后台密码' python3 tools/deploy.py trial --poc '/放 rootctl.py 的目录'
+```
+
+**2. 打开 `http://192.168.0.1:2334/`**，口令和原来的 2333 后台一样。
+
+**3. 跑一遍[真机验证](#-真机验证)，满意后换成正式版。** 旧版会备份到 `/etc/adv.v1bak`；新版启动不了时会自动换回旧版。
+
+```bash
+G5TS_PW='原厂后台密码' python3 tools/deploy.py promote --poc '/放 rootctl.py 的目录'
+```
+
+| 命令 | 作用 |
+|---|---|
+| `backup` | 只备份到电脑，不改路由器上的文件 |
+| `trial` | 先备份，再安装或更新试用版 |
+| `promote` | 先备份，再换成正式版，端口 2333，开机自启 |
+| `rollback` | 用路由器里的备份换回旧版 |
+| `restore --from 备份文件` | 用电脑上的备份还原整个 `/etc/adv` |
+| `remove` | 删除试用版 |
+
+> [!WARNING]
+> 备份里有后台口令，也可能有 WiFi 密码，请不要上传或发给别人。`/etc/rc.local` 和 `/etc/config` 只备份，不会自动还原。
+
+每次结束，工具都会执行 `rootctl.py restore`，并确认临时 root 入口已经关闭。
+
+## 🔬 真机验证
+
+```bash
+python3 tools/verify.py
+```
+
+| 参数 | 会做什么 | 会断网吗 |
+|---|---|---|
+| 不加参数 | 只读检查，不改设置 | 不会 |
+| `--sim` | 插卡后测信号、收短信、锁基站。**数据漫游开着就拒绝运行**，全程不碰数据和漫游开关 | 锁基站时会短暂断开 |
+| `--write` | 每项改一次、读回、恢复 | 一般不会 |
+| `--write --disrupt` | 再加上换频段、换制式、锁小区、开关数据 | 会，几分钟 |
+| `--sms-to 号码` | 真的发一条短信，运营商可能收费 | 不会 |
+
+正式版要加 `--port 2333`。报告写到 `reports/`，不含 IMEI、ICCID、IMSI、电话号码、短信内容、MAC 和 IP。
+
+## 🔐 安全
+
+- 只监听局域网地址，并且只接受同一网段的来源。只判断“是不是私有地址”不够，因为运营商内网也用 `10.x` 和 `100.64.x`。
+- 只能用 IP 访问，拒绝跨站请求。会话绑定来源 IP，12 小时过期；10 分钟内输错 8 次会暂停登录。
+- 还在用默认口令时，Root 终端不能用。
+- 后端只调用白名单里的接口，参数逐个检查，不经过 shell。
+- 不改原厂的 80 和 443 端口，不改 `/etc/rc.local`。
+
+**不要把 2333 或 2334 端口开放到公网。** 这个后台有 root 权限，而且是 HTTP。
+
+## 🗂 目录
+
+```text
+panel/advd.pl          后端，由 busybox tcpsvd 逐连接启动，不依赖任何 Perl 模块
+panel/www/index.html   整个界面，不加载任何外部资源
+panel/start.sh         启动、守护、每分钟触发定时任务
+panel/ttl.sh           TTL 规则
+tools/deploy.py        备份、安装、换正式版、换回、还原、删除
+tools/verify.py        真机验证
+tests/                 模拟环境和自动测试
+```
+
+## 🧪 开发
+
+测试用模拟的 `ubus`、`uci`、`iptables` 跑真正的后端代码。需要 Python 3、Perl、Node、Playwright，以及带 `tcpsvd` 的 busybox（发行版自带的常常没有）。
+
+```bash
+export BUSYBOX=/路径/busybox
+```
+
+```bash
+python3 tests/test_panel.py && python3 tests/test_deploy.py && python3 tests/test_verify.py && python3 tests/test_ui.py
+```
+
+## ⚠️ 已知限制
+
+- **锁 4G 小区可能不生效。** 公开资料说 G5TS 不接受这个设置；页面会如实提示，这时可以改用锁频段。
+- **短信可能读不出来。** 原厂网页拿到的短信是加密的，root 命令行拿到的是不是明文，要在真机上确认。
+- AT 命令依赖旧版后台的实现，换正式版时会保留那个文件。
+- 需要账号密码的 APN 请在原厂后台设置。
+
+## 💖 致谢
+
+- [UFI-TOOLS](https://github.com/kanoqwq/UFI-TOOLS)（MIT）：功能清单的参考。它面向安卓和展锐平台，接口不同，这里没有使用它的代码。
+- [ebenhoeh80/zte-g5ts](https://github.com/ebenhoeh80/zte-g5ts)、[zte-cpe-rs](https://github.com/1zun4/zte-cpe-rs)、[zte-advanced-router-panel-ng](https://github.com/papatsonis/zte-advanced-router-panel-ng)：G5TS 接口资料，只参考了接口事实。
+- 界面风格参考 [kevin.moe](https://kevin.moe) 和 [moedove.com](https://moedove.com)，插画是为这个项目单独画的。
+- 标题字体 M PLUS Rounded 1c，使用 [SIL OFL 1.1](docs/licenses/OFL-MPLUSRounded1c.txt)。

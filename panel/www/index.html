@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G5TS 高级后台</title>
+<style>
+/* 视觉沿用 kevin.moe 与 moedove.com 的语言：奶油纸、墨线、硬投影、纸胶带。
+   标题的字母和数字用 M PLUS Rounded 1c（Copyright 2016 The Rounded M+ Project Authors，SIL OFL 1.1，已裁剪） */
+@font-face{font-family:"M PLUS Rounded 1c";font-weight:800;src:url(data:font/woff2;base64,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) format("woff2")}
+:root{color-scheme:light;--bg:#fffdf7;--dot:#e0d9c6;--card:#fff;--sunk:#f7f3e8;--ink:#1f2028;--ink2:#5b5e6b;--line:#1f2028;--soft:#ddd7c8;--sh:#1f2028;--solid:#1f2028;--on:#fffdf7;--pink:#bd2c5d;--pinks:#fde4ed;--sky:#176a8f;--skys:#dcf1fa;--mint:#127369;--mints:#d3efe9;--vio:#5e54c2;--vios:#e7e4fb;--amb:#9a5c00;--yellow:#fcd34d;--yels:#fff5cc;--good:#1f9d58;--warn:#f2b247;--bad:#d8344f;--badb:#ffe0e6;--badi:#8a1430;--s1:#e0457c;--s2:#2a8fc4;--grid:#ece7da;--tape:#ff8fb3;--k1:#4eb2f3;--k2:#a9defa;--k3:#fff1dc;--k4:#a5cdea;--k5:#f4f6ff;--k6:#b9c4e6;--k7:#ff6f9f;--k8:#e8a13a;--k9:#1f2028;--c1:#fff;--c2:#d6ddf7;--star:0;--disp:"M PLUS Rounded 1c","Yuanti SC","PingFang SC","HarmonyOS Sans SC",MiSans,"Microsoft YaHei","Noto Sans SC",ui-rounded,system-ui,sans-serif;--mono:ui-monospace,"SF Mono",SFMono-Regular,"Cascadia Code",Menlo,Consolas,"PingFang SC","Microsoft YaHei",monospace}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#15161c;--dot:#2c2d39;--card:#20212a;--sunk:#191a21;--ink:#f3efe4;--ink2:#b0ada0;--line:#d8d4c8;--soft:#3a3b46;--sh:#050507;--solid:#f3efe4;--on:#1f2028;--pink:#ff7aa6;--pinks:#3d2030;--sky:#5cc4ee;--skys:#183444;--mint:#3cc4b1;--mints:#173b37;--vio:#b0a8ff;--vios:#29264a;--amb:#f2b247;--yels:#4a3f1a;--good:#3ccf7f;--badb:#431c25;--badi:#ffb3c0;--s1:#f0608f;--s2:#3a9fd0;--grid:#30313d;--k1:#171a3d;--k2:#36397a;--k3:#8a5a94;--k4:#232656;--k5:#a9aedb;--k6:#6a6fa8;--k9:#0d0e1a;--c1:#e9ebff;--c2:#9aa0d6;--star:.9}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#15161c;--dot:#2c2d39;--card:#20212a;--sunk:#191a21;--ink:#f3efe4;--ink2:#b0ada0;--line:#d8d4c8;--soft:#3a3b46;--sh:#050507;--solid:#f3efe4;--on:#1f2028;--pink:#ff7aa6;--pinks:#3d2030;--sky:#5cc4ee;--skys:#183444;--mint:#3cc4b1;--mints:#173b37;--vio:#b0a8ff;--vios:#29264a;--amb:#f2b247;--yels:#4a3f1a;--good:#3ccf7f;--badb:#431c25;--badi:#ffb3c0;--s1:#f0608f;--s2:#3a9fd0;--grid:#30313d;--k1:#171a3d;--k2:#36397a;--k3:#8a5a94;--k4:#232656;--k5:#a9aedb;--k6:#6a6fa8;--k9:#0d0e1a;--c1:#e9ebff;--c2:#9aa0d6;--star:.9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);background:radial-gradient(var(--dot) 1.2px,transparent 1.3px) 0 0/18px 18px var(--bg);font:15px/1.6 Inter,"PingFang SC","HarmonyOS Sans SC",MiSans,"Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+::selection{background:var(--pinks)}
+h1,h2,h3,.tile b,.disp{font-family:var(--disp);font-weight:800}
+h1{font-size:clamp(23px,3.6vw,31px);line-height:1.3;margin:0 0 10px}h1 span{background:linear-gradient(transparent 62%,var(--yels) 62%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding-right:4px}
+h2{font-size:19px;line-height:1.35;margin:0 0 8px;width:fit-content;background:linear-gradient(transparent 62%,var(--yels) 62%);padding-right:4px}h3{font-size:15.5px;margin:0 0 8px}
+p{margin:0 0 10px;max-width:66ch}.note{color:var(--ink2);font-size:13.5px}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-top:14px}
+.brand{font:800 22px/1 var(--disp);display:flex;align-items:center;gap:9px}.brand svg{width:38px;height:38px;border:2px solid var(--line);border-radius:50%;background:var(--skys);box-shadow:2px 2px 0 var(--sh)}
+.sum{flex:1 1 160px;font-size:14px;color:var(--ink2)}[data-tab=home] .sum{visibility:hidden}
+.seg{display:flex;border:2px solid var(--line);border-radius:999px;background:var(--card);padding:3px;gap:2px;box-shadow:3px 3px 0 var(--sh)}
+.seg button{border:0;box-shadow:none;background:none;width:34px;height:34px;min-height:0;padding:0;display:grid;place-items:center;color:var(--ink2)}.seg button[aria-pressed=true]{background:var(--yellow);color:#1f2028;outline:2px solid var(--line)}
+.seg svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav{position:sticky;top:0;z-index:5;padding-block:12px;display:flex}
+.pill{display:flex;gap:2px;margin:0 auto;max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:5px;box-shadow:4px 4px 0 var(--sh)}
+.pill button{flex:none;border:2px solid transparent;box-shadow:none;background:none;padding:4px 14px;min-height:38px;font-weight:600}.pill button:hover:not(:disabled){background:var(--sunk);transform:none;box-shadow:none}.pill button[aria-selected=true][role=tab]:not(:disabled){background:var(--pinks);border-color:var(--line)}
+main{padding-block:8px 70px}section.tab{display:none}section.tab.on{display:grid;gap:24px}
+.block:not(.grid),.block.grid>div,.hero,.sheet{background:var(--card);border:2px solid var(--line);border-radius:14px;box-shadow:5px 5px 0 var(--sh);padding:20px 22px}
+.grid{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}#charts{gap:20px 30px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.hero,.sheet{position:relative}.hero::before,.sheet::before{content:"";position:absolute;top:-13px;left:26px;width:86px;height:24px;background:color-mix(in srgb,var(--tape) 68%,transparent);transform:rotate(-5deg);clip-path:polygon(0 0,3% 16%,0 33%,3% 50%,0 66%,3% 83%,0 100%,100% 100%,97% 83%,100% 66%,97% 50%,100% 33%,97% 16%,100% 0);z-index:1}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:20px 26px;align-items:center}.hero .hi{color:var(--pink);font-weight:700;font-size:14px;margin-bottom:4px}
+.art{border:2px solid var(--line);border-radius:12px;overflow:hidden;line-height:0}#scene{width:100%;aspect-ratio:520/330;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:2px solid var(--line);border-radius:999px;padding:1px 11px;font:600 13px/1.7 var(--mono);box-shadow:2px 2px 0 var(--sh);background:var(--mints)}.chips span:nth-child(4n+2){background:var(--pinks)}.chips span:nth-child(4n+3){background:var(--skys)}.chips span:nth-child(4n){background:var(--vios)}
+#scene .stars{fill:#fff6d6;opacity:var(--star)}#scene .wave{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;opacity:.28}
+#scene[data-sig="1"] .w1,#scene[data-sig="2"] :is(.w1,.w2),#scene[data-sig="3"] :is(.w1,.w2,.w3),#scene[data-sig="4"] .wave{stroke:var(--yellow);opacity:1}
+#scene .leds circle{fill:#c5c8d8}#scene[data-reg=ok] .leds circle{fill:#1fb765}#scene[data-reg=limited] .l0{fill:var(--yellow)}#scene[data-reg=none] .l0{fill:#dc3c3d}
+@media(prefers-reduced-motion:no-preference){#scene .a{animation:drift 46s ease-in-out infinite alternate}#scene .b{animation:drift 34s ease-in-out infinite alternate-reverse}#scene .c{animation:drift 26s ease-in-out infinite alternate}#scene .spark{transform-box:fill-box;transform-origin:center;animation:tw 3.2s ease-in-out infinite}#scene .q{animation-delay:-1.6s}#scene .beacon{animation:blink 2.4s steps(2,jump-none) infinite}#scene .dove{transform-box:fill-box;transform-origin:50% 100%;animation:bob 5s ease-in-out infinite}button{transition:transform .12s,box-shadow .12s}}
+@keyframes drift{to{transform:translateX(34px)}}@keyframes tw{50%{transform:scale(.6) rotate(25deg)}}@keyframes blink{to{opacity:.35}}@keyframes bob{0%,86%,100%{transform:none}90%{transform:rotate(-4deg)}95%{transform:rotate(2deg)}}
+.row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin:10px 0}.row:last-child{margin-bottom:0}.row:has(>label.f){align-items:flex-end}
+button,select,input,textarea{font:inherit;color:inherit;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:6px 13px;min-height:42px;max-width:100%}
+input,select,textarea{font-size:16px}input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--s1);flex:none}
+textarea{width:100%;min-height:110px;font-family:var(--mono);font-size:14px}
+button{cursor:pointer;white-space:nowrap;border-radius:999px;font-weight:600;padding-inline:17px;box-shadow:3px 3px 0 var(--sh)}button:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--sh)}button:active:not(:disabled){transform:translate(3px,3px);box-shadow:0 0 0 var(--sh)}
+button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+button.pri{background:var(--solid);color:var(--on);box-shadow:3px 3px 0 var(--tape)}button.pri:hover:not(:disabled){box-shadow:4px 4px 0 var(--tape)}button.bad{background:var(--badb);color:var(--badi)}
+button.sm{min-height:34px;padding:2px 13px;font-size:14px;box-shadow:2px 2px 0 var(--sh)}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+label.f{display:grid;gap:3px;font-size:13.5px;color:var(--ink2);flex:1 1 130px;max-width:260px}label.f>*{color:var(--ink);width:100%}
+label.c{display:inline-flex;gap:7px;align-items:center;min-height:42px;cursor:pointer}
+.bands{display:flex;flex-wrap:wrap;gap:9px}.bands label{border:2px dashed var(--soft);border-radius:999px;padding:3px 13px 3px 10px;display:inline-flex;gap:7px;align-items:center;cursor:pointer;min-height:40px;font-weight:600}
+.bands label:has(:checked){border:2px solid var(--line);background:var(--mints);box-shadow:2px 2px 0 var(--sh)}#bLte label:has(:checked){background:var(--skys)}#bSa label:has(:checked),#bNsa label:has(:checked){background:var(--pinks)}
+.bands+.row{margin-bottom:20px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:2px dashed var(--soft);vertical-align:middle}tbody tr:last-child td{border-bottom:0}th{color:var(--ink2);font-weight:600;font-size:13px;white-space:nowrap}
+td.n,.num{font-variant-numeric:tabular-nums}td.n{white-space:nowrap}
+dl.kv{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:5px 14px;margin:0 0 10px;font-size:14.5px}dl.kv dt{color:var(--ink2)}dl.kv dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:16px 0;margin:0 -10px}
+.tile{padding:0 14px;border-left:2px dashed var(--soft)}.tile:first-child{border-left-color:transparent}.tile b{display:block;font-size:25px;line-height:1.25;color:var(--pink)}.tile:nth-child(5n+2) b{color:var(--sky)}.tile:nth-child(5n+3) b{color:var(--vio)}.tile:nth-child(5n+4) b{color:var(--amb)}.tile:nth-child(5n) b{color:var(--mint)}.tile span{font-size:13.5px;color:var(--ink2);display:block}
+.meter{height:11px;border:2px solid var(--line);border-radius:99px;background:var(--sunk);margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--s2)}
+.st{display:inline-flex;gap:7px;align-items:center}.st::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink2);flex:none}
+.st.good::before{background:var(--good)}.st.warn::before{background:var(--warn);border-radius:2px;transform:rotate(45deg)}.st.bad::before{background:var(--bad);border-radius:0}
+#alerts{display:grid;gap:14px}#alerts:empty{display:none}.alert{border:2px solid var(--line);background:var(--yels);border-radius:14px;padding:14px 18px;box-shadow:3px 3px 0 var(--sh)}.alert p:last-child{margin:0}
+.chart{position:relative}.chart svg{display:block;width:100%;height:170px;touch-action:pan-y}.chart text{fill:var(--ink2);font-size:12px}
+.chart h3{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:4px}.key{font:400 13px/1.4 Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink2);display:inline-flex;gap:6px;align-items:center}.key::before{content:"";width:16px;height:3px;border-radius:2px;background:var(--c)}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:5px 10px;font-size:13px;box-shadow:3px 3px 0 var(--sh);display:none;white-space:nowrap;z-index:3}.tip b{font-variant-numeric:tabular-nums}
+pre{background:#1f2028;color:#f3efe4;border:2px solid var(--line);border-radius:12px;padding:13px 15px;margin:10px 0;overflow:auto;min-height:48px;max-height:420px;font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.sms{border-bottom:2px dashed var(--soft);padding:12px 0;display:grid;grid-template-columns:auto 1fr;gap:2px 12px}.sms:last-child{border:0;padding-bottom:0}.sms input{margin:4px 0}.sms p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.sms.new b::after{content:"未读";margin-left:8px;font-weight:600;font-size:12.5px;color:#1f2028;background:var(--yellow);border:2px solid var(--line);border-radius:99px;padding:0 8px}
+.block.grid>.cc4{border-top:9px solid var(--s2)}.block.grid>.cc5{border-top:9px solid var(--s1)}summary{cursor:pointer}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:min(92vw,520px);display:grid;gap:10px;z-index:20}
+#toast div{background:var(--yellow);color:#1f2028;border:2px solid var(--line);border-radius:12px;padding:11px 16px;box-shadow:4px 4px 0 var(--sh);font-weight:600}
+dialog{border:2px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:24px;max-width:min(92vw,460px);box-shadow:7px 7px 0 var(--sh)}dialog::backdrop{background:rgba(21,22,28,.55)}
+#login{max-width:400px;padding-top:11vh;display:none}#login form{display:grid;gap:14px}#login .art{margin:0 0 18px}
+[hidden],#loginErr:empty{display:none!important}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero .art{order:-1}#scene{aspect-ratio:520/280}}
+@media(max-width:600px){.block:not(.grid),.block.grid>div,.hero,.sheet{padding:17px 16px;box-shadow:4px 4px 0 var(--sh)}dl.kv{grid-template-columns:88px 1fr}.tile b{font-size:22px}.tiles{grid-template-columns:1fr 1fr}.tile:nth-child(odd){border-left-color:transparent}.sum{order:9;flex-basis:100%}[data-tab=home] .sum{display:none}.brand{margin-right:auto}#cells :is(th,td):nth-child(6){display:none}#cells td:last-child{padding-right:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="login" class="wrap"><div class="sheet"><h2>G5TS 高级后台</h2><p class="note">输入后台口令登录。</p>
+<form id="loginForm"><input id="pw" type="password" autocomplete="current-password" aria-label="后台口令" required><button class="pri">登录</button><p id="loginErr" class="note" role="alert"></p></form></div></div>
+
+<div id="app" data-tab="home" hidden>
+<header class="wrap bar"><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><path d="M5 25c5 1 8-1 10-5 1-3 2-6 2-8 1-4 4-6 7-5.500 3 .4 5 3 5 6-.4 3 1 5 1 9 0 7-4 11-11 11-6 0-10-2-14-7.500z" fill="#fff" stroke="#1f2028" stroke-width="2" stroke-linejoin="round"/><path d="M12 25c4-.6 7-3 10-3 3 0 4 2 2 4-2 4-7 4-12-1z" fill="#d6ddf7" stroke="#1f2028" stroke-width="1.700" stroke-linejoin="round"/><path d="M29 11l4 1.500-4 1.800z" fill="#e8a13a" stroke="#1f2028" stroke-width="1.500" stroke-linejoin="round"/><circle cx="25" cy="11.500" r="1.300" fill="#1f2028"/></svg>G5TS</div><div class="sum" id="sum" role="status">正在读取…</div><div class="seg" role="group" aria-label="外观"><button data-theme-set="dark" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z"/></svg></button><button data-theme-set="light" aria-label="浅色" title="浅色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/></svg></button><button data-theme-set="auto" aria-label="跟随系统" title="跟随系统"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button></div><button id="logout" class="sm">退出</button></header>
+<nav class="wrap"><div class="pill" role="tablist" id="tabs"></div></nav>
+<main class="wrap">
+
+<section class="tab" id="t-home">
+<div class="hero"><div><p class="hi" id="hi"></p><h1><span id="heroT">正在读取…</span></h1><p id="heroP"></p><div class="chips" id="chips"></div></div><div class="art"><svg id="scene" viewBox="0 0 520 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="基站与 G5TS" data-sig="0" data-reg="none"><defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--k1)"/><stop offset=".62" style="stop-color:var(--k2)"/><stop offset="1" style="stop-color:var(--k3)"/></linearGradient></defs><rect width="520" height="360" fill="url(#gs)"/><g class="stars"><circle cx="40" cy="40" r="1.6"/><circle cx="88" cy="92" r="1.1"/><circle cx="140" cy="30" r="1.3"/><circle cx="196" cy="66" r="1"/><circle cx="236" cy="24" r="1.7"/><circle cx="286" cy="54" r="1.1"/><circle cx="322" cy="112" r="1"/><circle cx="462" cy="36" r="1.4"/><circle cx="496" cy="92" r="1.1"/><circle cx="62" cy="150" r="1"/><circle cx="440" cy="140" r="1"/><circle cx="172" cy="120" r="1.2"/><path d="M186 22a24 24 0 1 0 26 34 20 20 0 0 1-26-34z"/></g><g class="cl a"><g fill="var(--c2)"><circle cx="4" cy="167" r="27"/><circle cx="40" cy="143" r="39"/><circle cx="85" cy="125" r="48"/><circle cx="133" cy="149" r="36"/><circle cx="169" cy="170" r="24"/><rect x="-20" y="161" width="210" height="30" rx="15"/></g><g fill="var(--c1)"><circle cx="4" cy="159.5" r="24.3"/><circle cx="40" cy="135.5" r="35.1"/><circle cx="85" cy="117.5" r="43.2"/><circle cx="133" cy="141.5" r="32.4"/><circle cx="169" cy="162.5" r="21.6"/></g></g><g class="cl b"><g fill="var(--c2)"><circle cx="267.5" cy="227" r="17.5"/><circle cx="297.5" cy="209.5" r="27.5"/><circle cx="332.5" cy="199.5" r="32.5"/><circle cx="370" cy="214.5" r="25"/><circle cx="400" cy="228.2" r="16.2"/><rect x="250" y="219.5" width="165" height="25" rx="12.5"/></g><g fill="var(--c1)"><circle cx="267.5" cy="220.8" r="15.8"/><circle cx="297.5" cy="203.2" r="24.8"/><circle cx="332.5" cy="193.2" r="29.2"/><circle cx="370" cy="208.2" r="22.5"/><circle cx="400" cy="222" r="14.6"/></g></g><g class="cl c"><g fill="var(--c2)"><circle cx="204.4" cy="89.9" r="8.4"/><circle cx="219.8" cy="82.2" r="12.6"/><circle cx="238" cy="85" r="11.2"/><circle cx="252" cy="90.6" r="7.7"/><rect x="196" y="85" width="63" height="14" rx="7"/></g><g fill="var(--c1)"><circle cx="204.4" cy="86.4" r="7.6"/><circle cx="219.8" cy="78.7" r="11.3"/><circle cx="238" cy="81.5" r="10.1"/><circle cx="252" cy="87.1" r="6.9"/></g></g><g fill="var(--k4)"><rect x="0" y="268" width="24" height="44"/><rect x="26" y="250" width="24" height="62"/><rect x="50" y="274" width="24" height="38"/><rect x="78" y="242" width="24" height="70"/><rect x="104" y="262" width="24" height="50"/><rect x="132" y="254" width="24" height="58"/><rect x="160" y="276" width="24" height="36"/><rect x="186" y="246" width="24" height="66"/><rect x="214" y="266" width="24" height="46"/><rect x="240" y="238" width="24" height="74"/><rect x="268" y="258" width="24" height="54"/><rect x="296" y="272" width="24" height="40"/><rect x="322" y="248" width="24" height="64"/><rect x="348" y="264" width="72" height="48"/><rect x="420" y="256" width="24" height="56"/><rect x="446" y="242" width="24" height="70"/><rect x="474" y="268" width="24" height="44"/><rect x="500" y="252" width="24" height="60"/></g><path d="M400 78L427.4 110.3M424 78L396.6 110.3M396.6 110.3H427.4M396.6 110.3L430.9 142.6M427.4 110.3L393.1 142.6M393.1 142.6H430.9M393.1 142.6L434.3 174.9M430.9 142.6L389.7 174.9M389.7 174.9H434.3M389.7 174.9L437.7 207.1M434.3 174.9L386.3 207.1M386.3 207.1H437.7M386.3 207.1L441.1 239.4M437.7 207.1L382.9 239.4M382.9 239.4H441.1M382.9 239.4L444.6 271.7M441.1 239.4L379.4 271.7M379.4 271.7H444.6M379.4 271.7L448 304M444.6 271.7L376 304M376 304H448" fill="none" stroke="var(--k6)" stroke-width="2.5"/><path d="M400 78L376 304M424 78L448 304" fill="none" stroke="var(--k9)" stroke-width="7" stroke-linecap="round"/><path d="M400 78L376 304M424 78L448 304" fill="none" stroke="var(--k5)" stroke-width="3.6" stroke-linecap="round"/><path d="M412 78V34" fill="none" stroke="var(--k9)" stroke-width="6" stroke-linecap="round"/><path d="M412 78V34" stroke="var(--k5)" stroke-width="2.6"/><circle class="beacon" cx="412" cy="30" r="5.5" fill="var(--k7)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><rect x="360" y="126" width="104" height="8" rx="3" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><rect x="360" y="72" width="104" height="7" rx="3" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><rect x="350" y="58" width="24" height="86" rx="7" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M366 60v82h1a6 6 0 0 0 6-6V66a6 6 0 0 0-6-6z" fill="var(--k6)"/><path d="M356 70v26" stroke="var(--c1)" stroke-width="3" stroke-linecap="round"/><rect x="399" y="58" width="26" height="86" rx="7" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M417 60v82h1a6 6 0 0 0 6-6V66a6 6 0 0 0-6-6z" fill="var(--k6)"/><path d="M405 70v26" stroke="var(--c1)" stroke-width="3" stroke-linecap="round"/><rect x="450" y="58" width="24" height="86" rx="7" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M466 60v82h1a6 6 0 0 0 6-6V66a6 6 0 0 0-6-6z" fill="var(--k6)"/><path d="M456 70v26" stroke="var(--c1)" stroke-width="3" stroke-linecap="round"/><circle cx="388" cy="182" r="17" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="386" cy="180" r="9" fill="var(--c1)"/><circle cx="386" cy="180" r="2.6" fill="var(--k9)"/><path d="M416 144c8 40-6 70 4 158M421 144c8 44-4 80 4 158" fill="none" stroke="var(--k8)" stroke-width="2.4"/><path class="wave w1" d="M330.1 84.3A26 26 0 0 0 330.1 117.7"/><path class="wave w2" d="M313.2 70.1A48 48 0 0 0 313.2 131.9"/><path class="wave w3" d="M296.4 56A70 70 0 0 0 296.4 146"/><path class="wave w4" d="M279.5 41.9A92 92 0 0 0 279.5 160.1"/><path d="M-4 304H524V364H-4z" fill="var(--k5)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 322H520V360H0z" fill="var(--k6)"/><path d="M0 322H520" stroke="var(--k9)" stroke-width="1.4" opacity=".55"/><path d="M58 340h44M318 344h70M150 350h20" stroke="var(--k9)" stroke-width="1.4" stroke-linecap="round" opacity=".35"/><path d="M150 300c30 10 60-4 92 4" fill="none" stroke="var(--k9)" stroke-width="5" stroke-linecap="round"/><path d="M150 300c30 10 60-4 92 4" fill="none" stroke="var(--k8)" stroke-width="2" stroke-linecap="round"/><rect x="84" y="172" width="78" height="134" rx="20" fill="var(--c1)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke-width:2.6"/><path d="M142 174.500a18.500 18.500 0 0 1 18.500 18.500V286a18.500 18.500 0 0 1-18.500 18.500z" fill="var(--c2)"/><path d="M98 196v40" stroke="var(--k2)" stroke-width="4" stroke-linecap="round" opacity=".7"/><text x="119" y="262" text-anchor="middle" style="font:800 17px 'M PLUS Rounded 1c',sans-serif;fill:var(--k9)">G5TS</text><g class="leds"><circle class="l0" cx="101" cy="282" r="3.6"/><circle class="l1" cx="113" cy="282" r="3.6"/><circle class="l2" cx="125" cy="282" r="3.6"/><circle class="l3" cx="137" cy="282" r="3.6"/></g><rect x="96" y="302" width="54" height="7" rx="3" fill="var(--k9)"/><g class="dove"><path d="M243 303v-9M254 303v-9" stroke="var(--k8)" stroke-width="3" stroke-linecap="round"/><path d="M204 270c14 4 22-2 28-12 4-7 5-14 6-20 1-11 9-18 19-17 9 1 15 8 14 17-1 7 3 13 3 25 0 20-12 32-30 32-16 0-28-9-40-25z" fill="var(--c1)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke-width:2.6"/><path d="M222 272c12-2 20-8 28-10 8-1 11 5 7 12-6 11-20 14-35-2z" fill="var(--c2)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M271 235l12 4-13 5z" fill="var(--k8)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="260" cy="234" r="2.8" fill="var(--k9)"/><circle cx="261" cy="233" r=".9" fill="var(--c1)"/><circle cx="254" cy="242" r="3.4" fill="var(--k7)" opacity=".45"/></g><path class="spark p" d="M176 149Q178.0 158.0 187 160Q178.0 162.0 176 171Q174.0 162.0 165 160Q174.0 158.0 176 149z" fill="var(--yellow)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path class="spark q" d="M70 179Q71.3 184.7 77 186Q71.3 187.3 70 193Q68.7 187.3 63 186Q68.7 184.7 70 179z" fill="var(--tape)" stroke="var(--k9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></div></div>
+<div id="alerts"></div>
+<div class="block"><div class="tiles" id="tiles"></div></div>
+<div class="block grid"><div class="cc4"><h2>4G 载波</h2><div class="scroll" id="ltecc"></div></div><div class="cc5"><h2>5G 载波</h2><div class="scroll" id="nrcc"></div></div></div>
+<div class="block"><div class="row" style="justify-content:space-between;margin-top:0"><h2>实时曲线</h2><select id="rate" aria-label="刷新频率"><option value="2">每 2 秒刷新</option><option value="4" selected>每 4 秒刷新</option><option value="10">每 10 秒刷新</option><option value="0">暂停刷新</option></select></div><div class="grid" id="charts"></div><details><summary class="note">查看最近读数的表格</summary><div class="scroll" id="histTable"></div></details></div>
+<div class="block grid"><div><h2>网络</h2><dl class="kv" id="kvNet"></dl></div><div><h2>设备</h2><dl class="kv" id="kvSys"></dl></div></div>
+</section>
+
+<section class="tab" id="t-lock">
+<div class="block"><h2>网络制式</h2><p class="note">切换时会断网十几秒。</p><div class="row"><select id="mode" aria-label="网络制式"></select><button class="pri" id="modeSet">切换</button></div></div>
+<div class="block"><h2>锁定小区</h2><p class="note">当前小区和路由器报告的邻区。锁到不合适的小区会断网，可随时在这里解除。</p>
+<div class="scroll" id="cells"></div>
+<div class="row"><button id="nbrScan">扫描邻区</button><label class="c"><input type="checkbox" id="guard" checked>锁定后 60 秒连不上就自动解除</label></div>
+<h3>手动填写</h3><div class="row"><label class="f">制式<select id="cRat"><option value="nr">5G</option><option value="lte">4G</option></select></label><label class="f">PCI<input id="cPci" inputmode="numeric"></label><label class="f">频点<input id="cArfcn" inputmode="numeric"></label><label class="f" id="cBandL">频段<input id="cBand" inputmode="numeric"></label><button class="pri" id="cSet">锁定</button></div>
+<div class="row"><span>当前锁定：<b id="cellNow">—</b></span><button id="cellOff">只解除小区锁</button></div></div>
+<div class="block"><h2>锁定频段</h2><p class="note">只勾选允许使用的频段。至少留一个。</p>
+<h3>4G 频段</h3><div class="bands" id="bLte"></div><div class="row"><button class="pri" data-band="lte">应用 4G 频段</button><span class="note" id="nLte"></span></div>
+<h3>5G SA 频段</h3><div class="bands" id="bSa"></div><div class="row"><button class="pri" data-band="sa">应用 SA 频段</button><span class="note" id="nSa"></span></div>
+<h3>5G NSA 频段</h3><div class="bands" id="bNsa"></div><div class="row"><button class="pri" data-band="nsa">应用 NSA 频段</button><span class="note" id="nNsa"></span></div></div>
+<div class="block"><h2>全部恢复默认</h2><p class="note">调用路由器自己的重置，同时清掉频段锁和小区锁。</p><button class="bad" id="resetLocks">恢复默认锁定设置</button></div>
+</section>
+
+<section class="tab" id="t-net">
+<div class="block"><h2>移动数据</h2><dl class="kv" id="kvWan"></dl><div class="row"><button id="dataOn">打开数据</button><button id="dataOff" class="bad">关闭数据</button><button id="dataRe">重新拨号</button><button id="roam"></button></div></div>
+<div class="block"><h2>APN</h2><p class="note" id="apnState"></p><div class="scroll" id="apnList"></div>
+<h3>新增 APN</h3><p class="note">这里只支持不需要账号密码的 APN。要填账号密码，请用原厂后台，因为原厂会先加密密码再保存。</p>
+<div class="row"><label class="f">名称<input id="apnName" maxlength="60"></label><label class="f">APN<input id="apnApn" autocapitalize="off" spellcheck="false"></label><label class="f">IP 类型<select id="apnPdp"><option value="3">IPv4 + IPv6</option><option value="1">IPv4</option><option value="2">IPv6</option></select></label><button class="pri" id="apnAdd">保存</button><button id="apnAuto">改回自动 APN</button></div></div>
+<div class="block"><h2>选择运营商</h2><p class="note">搜索要一到三分钟，期间断网。</p><div class="row"><button id="opScan">搜索运营商</button><button id="opAuto">自动选择</button><span class="note" id="opNote"></span></div><div class="scroll" id="opList"></div></div>
+</section>
+
+<section class="tab" id="t-sms">
+<div class="block"><h2>发短信</h2><div class="row"><label class="f">号码<input id="smsNum" inputmode="tel" autocomplete="off"></label></div><textarea id="smsText" aria-label="短信内容" maxlength="800"></textarea><div class="row"><button class="pri" id="smsSend">发送</button><span class="note" id="smsCount"></span></div></div>
+<div class="block"><h2>收件与发件</h2><div class="row"><select id="smsStore" aria-label="存储位置"><option value="1">路由器</option><option value="0">SIM 卡</option></select><button id="smsLoad">刷新</button><button id="smsReadBtn">标为已读</button><button id="smsDel" class="bad">删除所选</button><span class="note" id="smsNote"></span></div><div id="smsList"></div></div>
+</section>
+
+<section class="tab" id="t-dev">
+<div class="block"><h2>在线设备</h2><div class="row"><button id="devLoad">刷新</button><span class="note" id="devNote"></span></div><div class="scroll" id="devList"></div></div>
+<div class="block"><h2>WiFi 开关</h2><p class="note">你如果正用 WiFi 连着，关掉后要改用网线才能再打开。改名称和密码请用原厂后台。</p><dl class="kv" id="kvWifi"></dl><div class="row" id="wifiBtns"></div></div>
+</section>
+
+<section class="tab" id="t-data">
+<div class="block"><h2>本月流量</h2><div class="tiles" id="dataTiles"></div></div>
+<div class="block grid"><div><h2>流量上限提醒</h2><div class="row"><label class="c"><input type="checkbox" id="limOn">启用</label><label class="f">上限（GB）<input id="limGb" inputmode="decimal"></label><label class="f">到百分之几提醒<input id="limPct" inputmode="numeric" value="90"></label><button class="pri" id="limSet">保存</button></div></div>
+<div><h2>每月清零</h2><div class="row"><label class="c"><input type="checkbox" id="clrOn">启用</label><label class="f">每月几号<input id="clrDay" inputmode="numeric"></label><button class="pri" id="clrSet">保存</button></div></div>
+<div><h2>校准已用量</h2><div class="row"><label class="f">实际已用（GB）<input id="calGb" inputmode="decimal"></label><button class="pri" id="calSet">校准</button></div></div></div>
+</section>
+
+<section class="tab" id="t-tool">
+<div class="block"><h2>固定 TTL</h2><p class="note">同时设置 IPv4 的 TTL 和 IPv6 的 Hop Limit，重启后自动恢复。</p><div class="row"><label class="f">数值<input id="ttlVal" inputmode="numeric" value="64"></label><button class="pri" id="ttlSet">启用</button><button id="ttlOff">关闭</button><span id="ttlNow"></span></div></div>
+<div class="block"><h2>AT 命令</h2><div class="row" id="atPre"></div><div class="row"><input id="atCmd" aria-label="AT 命令" style="flex:1 1 220px" autocapitalize="characters" spellcheck="false" placeholder="AT+CSQ"><button class="pri" id="atSend">发送</button></div><pre id="atOut" tabindex="0">还没有发送命令</pre></div>
+<div class="block"><h2>内网测速</h2><p class="note">测这台电脑或手机到路由器之间的速度，不消耗流量。结果受路由器处理能力限制。</p><div class="row"><select id="spMb" aria-label="测速大小"><option>32</option><option selected>100</option><option>300</option></select><span>MB</span><button class="pri" id="spGo">开始</button><b id="spOut" role="status"></b></div></div>
+<div class="block"><h2>Root 终端</h2><p class="note">每条命令单独执行，不能运行 vi、top 这类交互程序。</p><pre id="termOut" tabindex="0"></pre><div class="row"><span id="termCwd" class="num">/</span><input id="termCmd" aria-label="命令" style="flex:1 1 220px" autocapitalize="off" autocorrect="off" spellcheck="false"><select id="termT" aria-label="超时"><option value="15">15 秒</option><option value="60">60 秒</option><option value="120">120 秒</option></select><button class="pri" id="termGo">执行</button></div></div>
+</section>
+
+<section class="tab" id="t-sys">
+<div class="block"><h2>定时任务</h2><p class="note">按路由器时间执行，现在是 <b id="devTime" class="num">—</b>。<span id="trialNote" hidden>现在是试用模式，任务不会自动执行，只能点“立即执行”。</span></p><div class="scroll" id="taskList"></div>
+<div class="row"><label class="f">时间<input id="tkTime" type="time" value="04:30"></label><label class="f">动作<select id="tkAct"></select></label><label class="f" id="tkArgL">参数<input id="tkArg"></label></div><div class="bands" id="tkDow"></div><div class="row"><button class="pri" id="tkAdd">添加任务</button></div><details><summary class="note">执行记录</summary><pre id="tkLog"></pre></details></div>
+<div class="block"><h2>自启脚本</h2><p class="note">路由器开机后以 root 执行一次。留空保存就是删除。耗时的命令请放到后台运行。</p><textarea id="bootText" spellcheck="false" aria-label="自启脚本"></textarea><div class="row"><button class="pri" id="bootSave">保存</button></div></div>
+<div class="block grid"><div><h2>指示灯</h2><div class="row" id="ledBtns"></div></div><div><h2>重启</h2><div class="row"><button class="bad" id="reboot">重启路由器</button></div></div>
+<div><h2>后台口令</h2><div class="row"><label class="f">原口令<input id="pwOld" type="password" autocomplete="current-password"></label><label class="f">新口令<input id="pwNew" type="password" autocomplete="new-password"></label><button class="pri" id="pwSet">修改</button></div></div></div>
+<div class="block"><h2>日志</h2><div class="row"><button data-log="audit">后台操作</button><button data-log="system">系统日志</button><button data-log="kernel">内核日志</button></div><pre id="logOut" hidden tabindex="0"></pre></div>
+<div class="block"><h2>接口支持情况</h2><p class="note">这是从这台路由器的固件里读出来的。“参数不符”表示方法存在，但没有声明我们要用的参数名，可能不起作用。</p><div class="scroll" id="capList"></div></div>
+</section>
+</main></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask"><h2 id="askT"></h2><p id="askB"></p><div class="row"><button class="pri" id="askY">确定</button><button id="askN">取消</button></div></dialog>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- 纯函数（tests/ui_logic.js 会单独测试这一段）
+// @pure-begin
+const LTE = { 1:[2110,0,599], 3:[1805,1200,1949], 5:[869,2400,2649], 7:[2620,2750,3449], 8:[925,3450,3799], 20:[791,6150,6449], 28:[758,9210,9659], 32:[1452,9920,10359], 38:[2570,37750,38249], 39:[1880,38250,38649], 40:[2300,38650,39649], 41:[2496,39650,41589], 42:[3400,41590,43589], 43:[3600,43590,45589] };
+const NR = { 1:[2110,2170], 3:[1805,1880], 5:[869,894], 7:[2620,2690], 8:[925,960], 20:[791,821], 28:[758,803], 38:[2570,2620], 40:[2300,2400], 41:[2496,2690], 71:[617,652], 75:[1432,1517], 78:[3300,3800], 77:[3300,4200], 79:[4400,5000] };
+const num = v => { if (v === null || v === undefined || v === "") return null; const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const sig = (v, lo, hi) => { const n = num(v); return n === null || n < lo || n > hi || n === 0 && hi <= 0 ? null : n; };
+function lteOf(earfcn) { const n = num(earfcn); if (!n && n !== 0) return null; for (const b in LTE) { const [f, a, z] = LTE[b]; if (n >= a && n <= z) return { band: +b, mhz: +(f + 0.1 * (n - a)).toFixed(1) }; } return null; }
+function nrOf(arfcn, prefer) {
+  const n = num(arfcn); if (!n) return null;
+  const mhz = n < 600000 ? n * 0.005 : n <= 2016666 ? 3000 + (n - 600000) * 0.015 : 24250.08 + (n - 2016667) * 0.06;
+  const hit = Object.keys(NR).map(Number).filter(b => mhz >= NR[b][0] && mhz <= NR[b][1]);
+  const band = hit.find(b => (prefer || []).includes(b)) || (hit.includes(78) ? 78 : hit[0]) || null;
+  return { band, mhz: +mhz.toFixed(2) };
+}
+function maskToBands(hex) { let m; try { m = BigInt(/^0x/i.test(hex) ? hex : "0x" + hex); } catch { return []; } const r = []; for (let b = 1; m > 0n; b++, m >>= 1n) if (m & 1n) r.push(b); return r; }
+const bandsToMask = list => list.reduce((m, b) => m | 1n << BigInt(b - 1), 0n).toString();
+const listOf = s => String(s || "").split(",").map(x => parseInt(String(x).replace(/^n/i, ""), 10)).filter(x => x > 0);
+const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+// 邻区："pci,频点;pci,频点;"，锁定值："pci,频点[,频段]"
+const pairs = s => String(s || "").split(";").map(e => e.split(",").map(x => x.trim())).filter(p => p.length >= 2 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1]) && +p[1] > 0).map(p => ({ pci: +p[0], arfcn: +p[1] }));
+function lteCells(d) {
+  const more = String(d.ltecasig || "").split(";").filter(Boolean).map(e => e.split(","));
+  const rows = String(d.lteca || "").split(";").map(e => e.split(",").map(x => x.trim())).filter(p => p.length >= 5);
+  const out = rows.map((p, i) => { const f = lteOf(p[3]), s = i ? more[i - 1] || [] : [d.lte_rsrp, d.lte_rsrq, d.lte_snr];
+    return { band: f ? f.band : num(p[1]), mhz: f && f.mhz, pci: num(p[0]), arfcn: num(p[3]), bw: num(p[4]), rsrp: sig(s[0], -150, -1), rsrq: sig(s[1], -40, -1), sinr: sig(s[2], -30, 60) }; });
+  if (!out.length && num(d.wan_active_channel) && (num(d.lte_rsrp) || num(d.lte_pci) && /LTE|ENDC/i.test(d.network_type || ""))) { const f = lteOf(d.wan_active_channel); out.push({ band: f && f.band, mhz: f && f.mhz, pci: num(d.lte_pci), arfcn: num(d.wan_active_channel), bw: num(d.bandwidth), rsrp: sig(d.lte_rsrp, -150, -1), rsrq: sig(d.lte_rsrq, -40, -1), sinr: sig(d.lte_snr, -30, 60) }); }
+  return out;
+}
+// 有的固件驻着网却把 RSRP 报成 0，这时用 AT+CESQ（3GPP 27.007）补上
+function cesq(t) {
+  const m = /\+CESQ:\s*([\d,\s]+)/.exec(String(t || "")); if (!m) return null;
+  const a = m[1].split(",").map(x => parseInt(x, 10)), v = (i, max, f) => a[i] > 0 && a[i] <= max ? f(a[i]) : null;
+  const r = { lte: { rsrp: v(5, 97, x => x - 141), rsrq: v(4, 34, x => x / 2 - 20) }, nr: { rsrp: v(7, 126, x => x - 157), rsrq: v(6, 126, x => x / 2 - 43.5), sinr: v(8, 127, x => x / 2 - 23.5) } };
+  return r.lte.rsrp === null && r.nr.rsrp === null ? null : r;
+}
+const noSig = d => regState(d.network_type) !== "ok" ? "" : num(d.nr5g_action_channel) ? num(d.nr5g_rsrp) ? "" : "nr" : num(d.wan_active_channel) && !num(d.lte_rsrp) ? "lte" : "";
+function withSig(d, c) {
+  const k = c && noSig(d); if (!k || c[k].rsrp === null) return d;
+  return k === "nr" ? { ...d, nr5g_rsrp: c.nr.rsrp, nr5g_rsrq: num(d.nr5g_rsrq) || c.nr.rsrq, nr5g_snr: num(d.nr5g_snr) || c.nr.sinr } : { ...d, lte_rsrp: c.lte.rsrp, lte_rsrq: num(d.lte_rsrq) || c.lte.rsrq };
+}
+function nrCells(d) {
+  const out = [], prefer = listOf(d.nr5g_sa_band_lock);
+  if (num(d.nr5g_action_channel)) { const f = nrOf(d.nr5g_action_channel, prefer), b = listOf(d.nr5g_action_band)[0]; out.push({ band: b || f.band, mhz: f.mhz, pci: num(d.nr5g_pci), arfcn: num(d.nr5g_action_channel), bw: num(d.nr5g_bandwidth), rsrp: sig(d.nr5g_rsrp, -156, -1), rsrq: sig(d.nr5g_rsrq, -43, -1), sinr: sig(d.nr5g_snr, -30, 60) }); }
+  for (const e of String(d.nrca || "").split(";")) { const p = e.split(",").map(x => x.trim()); if (p.length < 11 || !num(p[4])) continue; const f = nrOf(p[4], prefer); out.push({ band: listOf(p[3])[0] || f.band, mhz: f.mhz, pci: num(p[1]), arfcn: num(p[4]), bw: num(p[5]), rsrp: sig(p[7], -139, -1), rsrq: sig(p[8], -43, -1), sinr: sig(p[9], -30, 60) }); }
+  return out;
+}
+// limited_service / LIMITED_SERVICE_SA 都是“搜得到信号但没有注册上”
+function regState(t) { const s = String(t || "").toUpperCase(); if (/LIMIT/.test(s)) return "limited"; if (!s || /NO.?SERV|SEARCH|UNKNOWN|NONE/.test(s)) return "none"; return "ok"; }
+const GSM = /^[\n\f\r !-_a-~\u00A0¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€]*$/;
+const smsEncode = t => { let r = ""; for (let i = 0; i < t.length; i++) r += t.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0"); return r; };
+const smsType = t => GSM.test(t) ? "GSM7_default" : "UNICODE";
+const isHex16 = s => /^(?:[0-9A-Fa-f]{4})+$/.test(s);
+const smsDecode = h => (h.match(/.{4}/g) || []).map(x => parseInt(x, 16)).filter(c => c && c !== 9).map(c => String.fromCharCode(c)).join("");
+function smsText(raw) { const s = String(raw ?? ""); if (!s) return { t: "" }; if (isHex16(s)) return { t: smsDecode(s) }; if (s.length >= 24 && /^[A-Za-z0-9+/]+=*$/.test(s) && !/^\d+$/.test(s)) return { t: "", enc: true }; return { t: s }; }
+// 号码可能是明文，也可能每个字符写成 00xx；纯数字不能当十六进制解
+function smsNumber(raw) { const s = String(raw ?? ""); if (/^(?:00[0-9A-Fa-f]{2}){2,}$/.test(s)) return smsDecode(s); return smsText(/^\+?\d+$/.test(s) ? "+" + s : s).enc ? "（已加密）" : s; }
+function smsDate(s) { const p = String(s || "").split(/[,;]/); return p.length < 6 ? String(s || "") : `20${p[0]}-${p[1]}-${p[2]} ${p[3]}:${p[4]}`; }
+function smsNow(d = new Date()) { const z = n => String(n).padStart(2, "0"), o = Math.trunc(-d.getTimezoneOffset() / 60); return [z(d.getFullYear() % 100), z(d.getMonth() + 1), z(d.getDate()), z(d.getHours()), z(d.getMinutes()), z(d.getSeconds()), (o > 0 ? "+" : "") + o].join(";"); }
+function bytes(n) { n = num(n); if (n === null) return "—"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (n >= 1000 && i < 4) { n /= 1024; i++; } return (i && n < 100 ? n.toFixed(n < 10 ? 2 : 1) : Math.round(n)) + " " + u[i]; }
+function mbps(bytesPerSec) { const n = num(bytesPerSec); if (n === null) return "—"; const m = n * 8 / 1e6; return (m >= 100 ? m.toFixed(0) : m >= 1 ? m.toFixed(1) : m.toFixed(2)) + " Mbps"; }
+function span(s) { s = Math.floor(num(s) || 0); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + " 天 " : "") + (d || h ? h + " 小时 " : "") + (d ? "" : m + " 分"); }
+function grade(rsrp) { return rsrp === null || rsrp === undefined ? null : rsrp >= -85 ? ["good", "很强"] : rsrp >= -100 ? ["good", "良好"] : rsrp >= -110 ? ["warn", "偏弱"] : ["bad", "很弱"]; }
+function operators(text) { return String(text || "").split(";").map(e => e.split(",")).filter(f => f.length >= 4).map(f => ({ state: +f[0], name: f[1].replace(/"/g, ""), plmn: f[2].replace(/\D/g, ""), rat: f[3].trim() })); }
+const hexOf = s => Array.from(new TextEncoder().encode(s), b => b.toString(16).padStart(2, "0")).join("");
+const unhex = h => new TextDecoder().decode(new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16))));
+// @pure-end
+
+// ---------------------------------------------------------------- 界面基础
+const $ = id => document.getElementById(id);
+function h(tag, a, ...kids) { const e = document.createElement(tag); for (const k in a || {}) { const v = a[k]; if (v === false || v === null || v === undefined) continue; if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k === "checked" || k === "disabled" || k === "value") e[k] = v; else e.setAttribute(k, v); } e.append(...kids.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false)); return e; }
+const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter(x => x || x === 0)); return el; };
+const kv = (el, rows) => fill(el, rows.filter(r => r && r[1] !== null && r[1] !== undefined && r[1] !== "").map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
+const table = (heads, rows, empty) => rows.length ? h("table", {}, h("thead", {}, h("tr", {}, heads.map(x => h("th", {}, x)))), h("tbody", {}, rows.map(r => h("tr", {}, r.map(c => h("td", { class: "n" }, c === null || c === undefined || c === "" ? "—" : c)))))) : h("p", { class: "note" }, empty);
+const badge = (kind, text) => h("span", { class: "st " + kind }, text);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function toast(text, ms = 5000) { const d = h("div", {}, text); $("toast").append(d); setTimeout(() => d.remove(), ms); }
+function ask(title, body, yes = "确定") { return new Promise(res => { $("askT").textContent = title; $("askB").textContent = body; $("askY").textContent = yes; const d = $("ask"); const end = v => { d.onclose = null; if (d.open) d.close(); res(v); }; $("askY").onclick = () => end(true); $("askN").onclick = () => end(false); d.onclose = () => end(false); d.showModal(); }); }
+
+let token = sessionStorage.getItem("adv2") || "";
+const S = { caps: null, net: {}, wan: {}, live: {}, sys: null, prev: null, hist: [], nbr: [], busy: false, tab: "home", dirty: {} };
+async function api(action, params = {}, ms = 30000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch("/api", { method: "POST", body: new URLSearchParams({ ...params, action, token }), signal: c.signal });
+    const j = await r.json();
+    if (r.status === 401) { showLogin("登录已过期，请重新登录。"); throw new Error("登录已过期"); }
+    return j;
+  } catch (e) { return { ok: 0, error: e.name === "AbortError" ? "路由器没有及时回应" : e.message === "Failed to fetch" ? "连不上路由器" : e.message }; }
+  finally { clearTimeout(t); }
+}
+const can = n => !!(S.caps && S.caps.calls[n] && S.caps.calls[n].have);
+const batch = async names => { const r = await api("batch", { names: names.filter(can).join(",") }); return new Proxy(r.ok ? r.data : {}, { get: (o, k) => o[k] && o[k].ok ? o[k].data || {} : null }); };
+function gate(ids, call) { for (const id of [].concat(ids)) { const e = typeof id === "string" ? $(id) : id; if (!can(call)) { e.disabled = true; e.title = "这个固件没有这个接口"; } } }
+
+// 所有写操作都走这里：发出去，再读回来核对。路由器说成功不代表真的生效。
+async function change(btn, { ask: q, send, check, done = "已生效", tries = 8 }) {
+  if (q && !await ask(...q)) return false;
+  btn.disabled = true;
+  try {
+    const r = await send();
+    if (!r.ok) { toast("没有成功：" + r.error, 8000); return false; }
+    if (!check) { toast(done); return true; }
+    for (let i = 0; i < tries; i++) { await wait(1000); if (await check()) { toast(done); return true; } }
+    toast("命令发出去了，但读回来的设置没有变化，路由器可能没有接受。", 9000); return false;
+  } finally { btn.disabled = false; refresh(true); }
+}
+const AT = { t: 0, bad: 0, v: null };
+function setNet(n) { S.net = withSig(n, Date.now() - AT.t < 40000 ? AT.v : null); }
+// AT 比较慢，所以不等它：每 15 秒读一次，连续 3 次读不到就不再试
+async function readSig() {
+  if (AT.busy || AT.bad >= 3 || Date.now() - AT.t < 15000 || !noSig(S.raw || {})) return; AT.busy = true;
+  try { const r = await api("cesq", {}, 45000), v = r.ok ? cesq(JSON.stringify(r.data)) : null; AT.t = Date.now(); AT.v = v; AT.bad = v ? 0 : AT.bad + 1; if (v && S.raw) { setNet(S.raw); render(); } } finally { AT.busy = false; }
+}
+const readNet = async () => { const b = await batch(["netinfo"]); if (b.netinfo) setNet(b.netinfo); return S.net; };
+const readWan = async () => { const b = await batch(["wwan"]); if (b.wwan) S.wan = b.wwan; return S.wan; };
+
+// ---------------------------------------------------------------- 折线图
+function chart(box, title, series, fmt, floor) {
+  const tip = h("div", { class: "tip" }), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), keys = series.map(s => h("span", { class: "key", style: `--c:var(${s.c})` }, s.name));
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", title + "，数值见下方表格");
+  box.append(h("div", { class: "chart" }, h("h3", {}, title, series.length > 1 ? keys : null), svg, tip));
+  const mk = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt !== undefined) e.textContent = txt; svg.append(e); return e; };
+  let hover = null;
+  const draw = () => {
+    svg.replaceChildren(); const W = svg.clientWidth, H = 170, L = 52, R = 10, T = 10, B = 20; if (!W) return;
+    const rows = S.hist, vals = rows.flatMap(r => series.map(s => r[s.k])).filter(v => v !== null && v !== undefined);
+    if (!vals.length) { mk("text", { x: L, y: H / 2 }, rows.length ? "现在没有读数" : "正在收集读数"); return; }
+    let lo = floor ?? Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1e-9) { hi += 1; if (floor === undefined) lo -= 1; }
+    const raw = (hi - lo) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(x => x * mag).find(x => x >= raw); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const X = i => L + (W - L - R) * (rows.length < 2 ? 1 : i / (rows.length - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    for (let v = lo; v <= hi + step / 2; v += step) { mk("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }); mk("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, true)); }
+    mk("text", { x: L, y: H - 4 }, rows[0].t); mk("text", { x: W - R, y: H - 4, "text-anchor": "end" }, rows[rows.length - 1].t);
+    for (const s of series) { let d = "", pen = false, last = null; rows.forEach((r, i) => { const v = r[s.k]; if (v === null || v === undefined) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; last = [X(i), Y(v)]; }); if (!d) continue; mk("path", { d, fill: "none", stroke: `var(${s.c})`, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }); if (last) mk("circle", { cx: last[0], cy: last[1], r: 4, fill: `var(${s.c})`, stroke: "var(--card)", "stroke-width": 2 }); }
+    if (hover !== null) { const i = Math.max(0, Math.min(rows.length - 1, Math.round((hover - L) / (W - L - R) * (rows.length - 1)))), r = rows[i]; mk("line", { x1: X(i), x2: X(i), y1: T, y2: H - B, stroke: "var(--ink2)" }); fill(tip, h("div", { class: "note" }, r.t), series.map(s => h("div", {}, h("b", {}, r[s.k] === null || r[s.k] === undefined ? "—" : fmt(r[s.k])), " ", h("span", { class: "key", style: `--c:var(${s.c})` }, s.name)))); tip.style.display = "block"; tip.style.top = "34px"; tip.style.left = (X(i) > W / 2 ? X(i) - tip.offsetWidth - 10 : X(i) + 10) + "px"; } else tip.style.display = "none";
+  };
+  svg.addEventListener("pointermove", e => { hover = e.clientX - svg.getBoundingClientRect().left; draw(); }); svg.addEventListener("pointerleave", () => { hover = null; draw(); });
+  new ResizeObserver(draw).observe(svg); return draw;
+}
+const CH = [
+  ["信号强度 RSRP", [{ k: "nr", name: "5G", c: "--s1" }, { k: "lte", name: "4G", c: "--s2" }], (v, a) => Math.round(v) + (a ? "" : " dBm")],
+  ["信噪比 SINR", [{ k: "nrs", name: "5G", c: "--s1" }, { k: "ltes", name: "4G", c: "--s2" }], (v, a) => (Number.isInteger(v) ? v : v.toFixed(1)) + (a ? "" : " dB")],
+  ["实时网速 Mbps", [{ k: "rx", name: "下载", c: "--s2" }, { k: "tx", name: "上传", c: "--s1" }], (v, a) => a ? +(v * 8 / 1e6).toFixed(1) : mbps(v), 0],
+  ["处理器占用", [{ k: "cpu", name: "占用", c: "--s2" }], (v, a) => Math.round(v) + "%", 0],
+].map(c => ({ c, draw: null }));
+
+// ---------------------------------------------------------------- 首页
+const cellTable = (rows, type) => table(["频段", "MHz", "PCI", "频点", "带宽", "RSRP", "RSRQ", "SINR"], rows.map(c => [(type === "lte" ? "B" : "n") + (c.band ?? "?"), c.mhz, c.pci, c.arfcn, c.bw && c.bw + " M", c.rsrp, c.rsrq, c.sinr]), type === "lte" ? "没有 4G 载波" : "没有 5G 载波");
+const tile = (label, value, extra, pct) => h("div", { class: "tile" }, h("span", {}, label), h("b", { class: "num" }, value), extra ? h("span", {}, extra) : null, pct === undefined || pct === null ? null : h("div", { class: "meter" }, h("i", { style: `width:${Math.max(0, Math.min(100, pct))}%` })));
+const NT = { ENDC: "5G NSA", "LTE-NSA": "5G NSA", SA: "5G SA", LTE: "4G" };
+function cpuUse(a, b, i) { if (!a || !a.cpu[i] || !b.cpu[i]) return null; const t = b.cpu[i][1] - a.cpu[i][1], d = b.cpu[i][2] - a.cpu[i][2]; return t > 0 ? Math.max(0, 100 * (1 - d / t)) : null; }
+function render() {
+  const n = S.net, y = S.sys, reg = regState(n.network_type), lte = lteCells(n), nr = nrCells(n), best = nr[0] || lte[0], g = best && grade(best.rsrp);
+  const last = S.hist[S.hist.length - 1] || {};
+  fill($("sum"), !Object.keys(n).length ? "正在读取…" : reg === "ok" ? `${n.network_provider_fullname || n.network_provider || "已注册"}，${NT[n.network_type] || n.network_type}` : reg === "limited" ? "搜得到基站，但没有注册上网络" : "没有网络", best && best.rsrp !== null ? `，信号 ${best.rsrp} dBm` : "");
+  if (S.tab === "home" && Object.keys(n).length) {
+    const hr = new Date().getHours(), up = /(^|_)connected/.test(S.wan.connect_status || ""), c = nr[0] || lte[0], rat = nr.length ? "n" : "B";
+    $("hi").textContent = hr < 5 ? "夜深了" : hr < 11 ? "早上好" : hr < 13 ? "中午好" : hr < 18 ? "下午好" : "晚上好";
+    $("heroT").textContent = reg === "limited" ? "搜得到基站，但没有注册上" : reg === "none" ? "现在没有网络" : up ? `正在用 ${NT[n.network_type] || n.network_type} 上网` : `${NT[n.network_type] || n.network_type} 已注册，数据没有连上`;
+    $("heroP").textContent = [n.network_provider_fullname || n.network_provider, best && best.rsrp !== null ? `信号 ${best.rsrp} dBm，${g[1]}` : "没有信号读数", y ? "已运行 " + span(y.uptime) : ""].filter(Boolean).join("。") + "。";
+    fill($("chips"), [...new Set([...nr.map(x => "n" + x.band), ...lte.map(x => "B" + x.band)])].map(t => h("span", {}, t)), c ? [h("span", {}, "PCI " + c.pci), c.bw ? h("span", {}, c.bw + " MHz") : null] : null, +n.simcard_roam || /roam/i.test(n.simcard_roam || "") ? h("span", {}, "漫游中") : null);
+    $("scene").dataset.sig = !best || best.rsrp === null ? 0 : best.rsrp >= -85 ? 4 : best.rsrp >= -100 ? 3 : best.rsrp >= -110 ? 2 : 1; $("scene").dataset.reg = reg;
+    const al = [];
+    if (reg === "limited") al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, "路由器搜得到基站，但运营商没有让它注册。")), h("p", {}, "先看下面的 SIM 状态。如果 SIM 正常，常见原因是套餐不支持 5G SA，或频段、小区锁得太窄。可以到“锁频锁站”把制式改成 4G + 5G 试试。")));
+    if (y && y.weak) al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, "后台还在用默认口令。"), "同一局域网里的人都能登录并取得 root。请到“系统”里修改，改好后才能使用终端。")));
+    if (S.caps.entry === 0) al.push(h("div", { class: "alert" }, h("p", {}, h("b", {}, "安装用的临时 root 入口还没有关闭。"), "请在电脑上运行 rootctl.py restore。")));
+    fill($("alerts"), al);
+    const mem = y && y.mem.MemTotal ? 100 * (1 - (y.mem.MemAvailable || y.mem.MemFree) / y.mem.MemTotal) : null, hot = S.temp;
+    fill($("tiles"), tile("信号", best && best.rsrp !== null ? best.rsrp + " dBm" : "—", g ? g[1] : "没有读数"), tile("下载", mbps(last.rx)), tile("上传", mbps(last.tx)), tile("处理器", last.cpu === null || last.cpu === undefined ? "—" : Math.round(last.cpu) + "%", y && y.freq.length ? Math.max(...y.freq) + " MHz" : "", last.cpu), tile("内存", mem === null ? "—" : Math.round(mem) + "%", y ? bytes(y.mem.MemTotal * 1024) : "", mem), tile("温度", hot === null || hot === undefined ? "—" : Math.round(hot) + " °C"));
+    fill($("ltecc"), cellTable(lte, "lte")); fill($("nrcc"), cellTable(nr, "nr")); CH.forEach(c => c.draw && c.draw());
+    fill($("histTable"), table(["时间", "5G RSRP", "4G RSRP", "5G SINR", "4G SINR", "下载", "上传", "处理器"], S.hist.slice(-20).reverse().map(r => [r.t, r.nr, r.lte, r.nrs, r.ltes, mbps(r.rx), mbps(r.tx), r.cpu === null ? "" : Math.round(r.cpu) + "%"]), "还没有读数"));
+    const w = S.wan, sim = S.sim || {}, id = num(n.cell_id);
+    kv($("kvNet"), [["注册状态", reg === "ok" ? badge("good", "已注册") : reg === "limited" ? badge("warn", "受限服务") : badge("bad", "无网络")], ["网络类型", n.network_type], ["SIM 状态", sim.sim_states], ["运营商代码", n.rmcc ? `${n.rmcc}-${String(n.rmnc).padStart(2, "0")}` : sim.mdm_mcc ? `SIM ${sim.mdm_mcc}-${sim.mdm_mnc}` : ""], ["漫游", n.simcard_roam], ["4G 基站", id ? `eNB ${Math.floor(id / 256)}，扇区 ${id % 256}` : ""], ["5G 小区号", num(n.nr5g_cell_id) ? n.nr5g_cell_id : ""], ["IPv4", w.ipv4_address], ["IPv6", w.ipv6_address], ["DNS", [w.ipv4_dns_prefer, w.ipv4_dns_standby].filter(Boolean).join("，")]]);
+    if (y) kv($("kvSys"), [["固件", S.ver && (S.ver.values || S.ver).wa_inner_version], ["内核", y.kernel], ["已运行", span(y.uptime)], ["负载", y.load.join("  ")], ["各核占用", y.cpu.slice(1).map((_, i) => cpuUse(S.prev, y, i + 1)).filter(v => v !== null).map(v => Math.round(v) + "%").join("  ")], ["连接数", y.ct === null ? "" : y.ct_max ? `${y.ct} / ${y.ct_max}` : y.ct], ["温度传感器", y.temp.map(t => `${t[0]} ${Math.round(t[1])}°C`).join("，")], ["存储", y.disk.map(d => `${d[0]} ${bytes(d[2] * 1024)} / ${bytes(d[1] * 1024)}`).join("，")], ["后台版本", S.caps && S.caps.version]]);
+  }
+  if (S.tab === "lock") renderLock(n, lte, nr);
+  if (S.tab === "net") { const w = S.wan; kv($("kvWan"), [["连接状态", /(^|_)connected/.test(w.connect_status || "") ? badge("good", w.connect_status) : badge("bad", w.connect_status || "未知")], ["拨号方式", w.connect_mode === undefined ? "" : +w.connect_mode ? "自动" : "手动"], ["接口", w.ipv4_dev_name], ["IPv4", w.ipv4_address], ["网关", w.ipv4_gateway], ["IPv6", w.ipv6_address]]); $("roam").textContent = +w.roam_enable ? "关闭数据漫游" : "打开数据漫游"; }
+  if (y) $("devTime").textContent = y.time;
+}
+const MODES = [["NETWORK_auto", "自动"], ["4G_AND_5G", "4G + 5G"], ["LTE_AND_5G", "5G NSA"], ["Only_5G", "仅 5G SA"], ["Only_LTE", "仅 4G"]];
+function renderLock(n, lte, nr) {
+  const mode = $("mode"); if (!mode.options.length) mode.append(...MODES.map(m => h("option", { value: m[0] }, m[1])));
+  if (n.net_select && !S.dirty.mode) { if (!MODES.some(m => m[0] === n.net_select) && ![...mode.options].some(o => o.value === n.net_select)) mode.append(h("option", { value: n.net_select }, n.net_select)); mode.value = n.net_select; }
+  const prefer = listOf(n.nr5g_sa_band_lock), rows = [], seen = new Set(), add = (rat, src, c) => { const k = rat + c.pci + "," + c.arfcn; if (seen.has(k)) return; seen.add(k); rows.push({ rat, src, ...c }); };
+  nr.forEach(c => add("nr", "当前", c)); lte.forEach(c => add("lte", "当前", c)); S.nbr.forEach(c => add(c.rat, "扫描", c));
+  pairs(n.nr_neighbor_cell).forEach(c => add("nr", "邻区", { ...c, ...nrOf(c.arfcn, prefer) })); pairs(n.lte_neighbor_cell).forEach(c => add("lte", "邻区", { ...c, ...lteOf(c.arfcn) }));
+  fill($("cells"), table(["来源", "频段", "PCI", "频点", "RSRP", "MHz", ""], rows.map(c => [c.src, (c.rat === "nr" ? "n" : "B") + (c.band ?? "?"), c.pci, c.arfcn, c.rsrp ?? "", c.mhz, h("button", { class: "sm", disabled: !can(c.rat === "nr" ? "cell_nr" : "cell_lte"), onclick: e => lockCell(e.target, c.rat, c.pci, c.arfcn, c.band) }, "锁定")]), "路由器现在没有报告任何小区"));
+  const now = [["5G", pairs(n.lock_nr_cell)[0]], ["4G", pairs(n.lock_lte_cell)[0]]].filter(x => x[1]); $("cellNow").textContent = now.length ? now.map(([r, c]) => `${r} PCI ${c.pci}，频点 ${c.arfcn}`).join("；") : "没有锁定小区";
+  // 可选频段 = 见过的最全集合，锁窄之后也还能勾回来
+  const d = S.bandDef || {}, all = { lte: [n.lte_band, d.default_lte_ext_band_lock], sa: [n.nr5g_sa_band_lock, d.default_nr5g_sa_band_lock], nsa: [n.nr5g_nsa_band_lock, d.default_nr5g_nsa_band_lock] };
+  const cur = { lte: maskToBands(n.lte_band_lock || "0"), sa: listOf(n.nr5g_sa_band_lock), nsa: listOf(n.nr5g_nsa_band_lock) };
+  for (const [k, box] of [["lte", "bLte"], ["sa", "bSa"], ["nsa", "bNsa"]]) {
+    if (S.dirty[k]) continue;
+    const saved = listOf(localStorage.getItem("bands_" + k)), set = [...new Set([...saved, ...cur[k], ...all[k].flatMap(listOf)])].sort((a, b) => a - b); if (set.length) localStorage.setItem("bands_" + k, set.join());
+    fill($(box), set.length ? set.map(b => h("label", {}, h("input", { type: "checkbox", value: b, checked: cur[k].includes(b), onchange: () => { S.dirty[k] = true; } }), (k === "lte" ? "B" : "n") + b)) : h("span", { class: "note" }, "路由器没有报告可选频段"));
+    document.querySelector(`[data-band=${k}]`).disabled = !set.length || !can("band_" + k);
+  }
+}
+async function lockCell(btn, rat, pci, arfcn, band) {
+  pci = +pci; arfcn = +arfcn; band = +String(band || "").replace(/^n/i, "");
+  if (!(pci >= 0 && pci <= (rat === "nr" ? 1007 : 503)) || !(arfcn > 0) || rat === "nr" && !(band > 0)) return toast("PCI、频点或频段填得不对。");
+  const had = regState(S.net.network_type) === "ok", key = rat === "nr" ? "lock_nr_cell" : "lock_lte_cell";
+  const ok = await change(btn, { ask: ["锁定这个小区？", `${rat === "nr" ? "5G n" + band : "4G"}，PCI ${pci}，频点 ${arfcn}。锁定时会断网，连不上这个小区就会一直没有网络。`, "锁定"], send: () => rat === "nr" ? api("cell_nr", { lock_nr_pci: pci, lock_nr_earfcn: arfcn, lock_nr_cell_band: band }) : api("cell_lte", { lock_lte_pci: pci, lock_lte_earfcn: arfcn }), check: async () => pairs((await readNet())[key]).some(c => c.pci === pci && c.arfcn === arfcn), done: "路由器已记录小区锁定" });
+  if (!ok) return;
+  if (!had) return toast("锁定前就没有网络，所以这次只能确认设置写进去了。", 8000);
+  if (!$("guard").checked) return;
+  for (let i = 0; i < 20; i++) { await wait(3000); const n = await readNet(); const c = (rat === "nr" ? nrCells(n) : lteCells(n))[0]; if (i > 1 && regState(n.network_type) === "ok" && c && c.pci === pci) return toast(`已经连上 PCI ${pci}。`); }
+  const r = await unlockCells(); toast(r ? "60 秒没有连上，已自动解除小区锁。" : "60 秒没有连上，自动解除也没有成功，请手动恢复默认。", 12000); refresh(true);
+}
+async function unlockCells() {
+  const n = await readNet(); let r = { ok: 1 };
+  if (pairs(n.lock_nr_cell).length) r = await api("cell_nr", { lock_nr_pci: 0, lock_nr_earfcn: 0, lock_nr_cell_band: 0 });
+  if (r.ok && pairs(n.lock_lte_cell).length) r = await api("cell_lte", { lock_lte_pci: 0, lock_lte_earfcn: 0 });
+  for (let i = 0; r.ok && i < 6; i++) { await wait(1000); const m = await readNet(); if (!pairs(m.lock_nr_cell).length && !pairs(m.lock_lte_cell).length) return true; }
+  return false;
+}
+
+// ---------------------------------------------------------------- 刷新
+function push(sys, live, wan) {
+  const n = S.net, L = lteCells(n)[0], N = nrCells(n)[0], p = S.sys, dt = p ? sys.epoch - p.epoch : 0; let rx = num(live && live.real_rx_speed), tx = num(live && live.real_tx_speed);
+  if (rx === null && dt > 0) { const name = (wan && wan.ipv4_dev_name) || "", a = p.net.find(x => x[0] === name), b = sys.net.find(x => x[0] === name); if (a && b && b[1] >= a[1]) { rx = (b[1] - a[1]) / dt; tx = (b[2] - a[2]) / dt; } }
+  S.hist.push({ t: sys.time.slice(11), nr: N ? N.rsrp : null, lte: L ? L.rsrp : null, nrs: N ? N.sinr : null, ltes: L ? L.sinr : null, rx, tx, cpu: p ? cpuUse(p, sys, 0) : null }); if (S.hist.length > 180) S.hist.shift();
+  S.prev = p; S.sys = sys;
+}
+async function refresh(force) {
+  if (S.busy || !token || document.hidden && !force) return; S.busy = true;
+  try {
+    const [b, sys] = await Promise.all([batch(["netinfo", "wwan", "st_live", "thermal"]), api("sys")]);
+    if (b.netinfo) { S.raw = b.netinfo; setNet(S.raw); readSig(); } if (b.wwan) S.wan = b.wwan; if (b.st_live) S.live = b.st_live;
+    const th = b.thermal && num(b.thermal.cpuss_temp ?? b.thermal.cpu_temp ?? Object.values(b.thermal).find(v => num(v) !== null)); if (sys.ok) { S.temp = th ?? (sys.temp.length ? Math.max(...sys.temp.map(t => t[1])) : null); push(sys, b.st_live, b.wwan); render(); } else $("sum").textContent = sys.error;
+  } finally { S.busy = false; }
+}
+let timer = 0; function loop() { clearTimeout(timer); const s = +$("rate").value; if (!s || !token) return; timer = setTimeout(async () => { await refresh(); loop(); }, s * 1000); }
+
+// ---------------------------------------------------------------- 各页加载
+const LOAD = {
+  async net() { await loadApn(); },
+  async sms() { await loadSms(); }, async dev() { await loadDev(); },
+  async data() { const b = await batch(["st_month", "limit", "clearday"]), m = b.st_month || {}, l = b.limit || {}, c = b.clearday || {}, rx = num(m.month_rx_bytes) || 0, tx = num(m.month_tx_bytes) || 0, cap = +l.enable && +l.type === 2 ? num(l.value) : null; fill($("dataTiles"), tile("合计", bytes(rx + tx), cap ? "上限 " + bytes(cap) : "", cap ? 100 * (rx + tx) / cap : null), tile("下载", bytes(rx)), tile("上传", bytes(tx)), tile("连接时长", span(m.month_time))); if (!S.dirty.lim) { $("limOn").checked = !!+l.enable; if (num(l.value)) $("limGb").value = +(l.value / 1024 ** 3).toFixed(2); if (num(l.ratio)) $("limPct").value = l.ratio; } if (!S.dirty.clr) { $("clrOn").checked = !!+c.enable; $("clrDay").value = c.clearday || 1; } },
+  async tool() { await loadTtl(); },
+  async sys() { await loadTasks(); const b = await api("boot"); if (b.ok && !S.dirty.boot) $("bootText").value = b.text; loadLed(); fill($("capList"), table(["功能", "结果", "接口"], Object.entries(S.caps.calls).sort((a, b) => a[1].have - b[1].have).map(([k, c]) => [k, c.have ? c.unknown_args.length ? badge("warn", "参数不符：" + c.unknown_args.join("，")) : badge("good", "支持") : badge("bad", "没有"), c.call]), "")); },
+  async lock() { if (!S.bandDef) { const b = await batch(["band_default"]); S.bandDef = b.band_default ? b.band_default.values || b.band_default : {}; } },
+};
+async function loadTtl() { const r = await api("ttl"); fill($("ttlNow"), !r.ok ? r.error : r.v4 || r.v6 ? badge("good", `已启用：IPv4 ${r.v4 ?? "无"}，IPv6 ${r.v6 ?? "无"}`) : badge("", "没有启用")); return r; }
+async function loadApn() {
+  const b = await batch(["apn_mode", "apn_manu", "apn_auto"]), man = b.apn_mode ? +b.apn_mode.apn_mode : null, list = x => x && Array.isArray(x.apnListArray) ? x.apnListArray : [];
+  $("apnState").textContent = man === null ? "读不到 APN 设置。" : man ? "现在使用手动 APN。" : "现在使用自动 APN。"; const T = { 1: "IPv4", 2: "IPv6", 3: "IPv4 + IPv6" };
+  fill($("apnList"), table(["名称", "APN", "IP", "来源", "状态", ""], [...list(b.apn_manu).map(a => [a, true]), ...list(b.apn_auto).map(a => [a, false])].map(([a, m]) => [a.profilename, a.wanapn, T[a.pdpType] || a.pdpType, m ? "手动" : "自动", a.isEnable && m === !!man ? badge("good", "使用中") : "", m ? h("div", { class: "row", style: "margin:0" }, h("button", { class: "sm", onclick: e => useApn(e.target, a.profileId) }, "使用"), h("button", { class: "sm bad", onclick: e => change(e.target, { ask: ["删除这个 APN？", a.profilename + "（" + a.wanapn + "）", "删除"], send: () => api("apn_del", { profileId: a.profileId }), done: "已删除" }).then(loadApn) }, "删除")) : ""]), "没有 APN 配置"));
+  return b;
+}
+const useApn = (btn, id) => change(btn, { ask: ["切换到这个 APN？", "会重新拨号。APN 填错会连不上网，可以随时改回自动。", "切换"], send: async () => { const r = await api("apn_use", { profileId: id }); return r.ok ? api("apn_mode_set", { apn_mode: 1 }) : r; }, check: async () => { const b = await batch(["apn_mode", "apn_manu"]); return b.apn_mode && +b.apn_mode.apn_mode === 1 && (b.apn_manu.apnListArray || []).some(a => a.profileId === id && a.isEnable); } }).then(loadApn);
+async function loadSms() {
+  const r = await api("sms_list", { mem_store: $("smsStore").value }); if (!r.ok) { fill($("smsList"), h("p", { class: "note" }, r.error)); return; }
+  const list = (r.data && Array.isArray(r.data.messages) ? r.data.messages : []), TAG = { 2: "已发送", 3: "发送失败", 4: "草稿" }; let enc = 0;
+  fill($("smsList"), list.length ? list.map(m => { const c = smsText(m.content); if (c.enc) enc++; return h("div", { class: "sms" + (String(m.tag) === "1" ? " new" : "") }, h("input", { type: "checkbox", value: m.id, "aria-label": "选择这条短信" }), h("div", {}, h("b", {}, smsNumber(m.number)), " ", h("span", { class: "note" }, smsDate(m.date) + (TAG[m.tag] ? "，" + TAG[m.tag] : "")), h("p", {}, c.enc ? "（内容已加密，这里读不出来）" : c.t))); }) : h("p", { class: "note" }, "没有短信"));
+  $("smsNote").textContent = enc ? `${enc} 条短信被路由器加密，只能在原厂后台查看` : `共 ${list.length} 条`;
+}
+const smsPicked = () => [...document.querySelectorAll("#smsList input:checked")].map(i => i.value + ";").join("");
+const smsDone = async cmd => { for (let i = 0; i < 30; i++) { await wait(1000); const r = await api("sms_status", { sms_cmd: cmd }); const v = r.ok && r.data && String(r.data.sms_cmd_status_result); if (v === "3") return true; if (v === "2") return false; } return null; };
+async function loadDev() {
+  const b = await batch(["lan_list", "wifi_list", "offline_list", "wlan"]), arr = (x, k) => x && Array.isArray(x[k]) ? x[k] : [], on = [...arr(b.lan_list, "lan_access_list_info"), ...arr(b.wifi_list, "wireless_access_list_info")], off = arr(b.offline_list, "offline_list_info");
+  $("devNote").textContent = `在线 ${on.length} 台，离线记录 ${off.length} 台`;
+  fill($("devList"), table(["名称", "IP", "MAC", "连接", "在线时长", ""], [...on.map(d => [d, 1]), ...off.map(d => [d, 0])].map(([d, o]) => [d.hostname || "未命名", d.ip_address, d.mac_address, o ? d.interface_type : badge("", "离线"), o && num(d.duration_time) !== null ? span(d.duration_time) : "", h("button", { class: "sm", disabled: !can("host_name"), onclick: async e => { const v = prompt("新名称", d.hostname || ""); if (v) { await change(e.target, { send: () => api("host_name", { mac: d.mac_address, hostname: v.trim() }), done: "已改名" }); loadDev(); } } }, "改名")]), "没有设备"));
+  const w = b.wlan || {}, one = (t, name, isOn) => h("button", { disabled: !can("wifi_set") || isOn === null, onclick: e => change(e.target, { ask: isOn ? ["关闭" + name + "？", "正在用它上网的设备会断开。", "关闭"] : null, send: () => api("wifi_set", { target: t, on: isOn ? 0 : 1 }), check: async () => { const x = (await batch(["wlan"])).wlan || {}; return t === "all" ? +x.wifi_onoff === (isOn ? 0 : 1) : +x[t === "2g" ? "radio2_disabled" : "radio5_disabled"] === (isOn ? 1 : 0); }, tries: 15 }).then(loadDev) }, (isOn ? "关闭" : "打开") + name);
+  const o = v => v === undefined || v === "" ? null : !+v, all = w.wifi_onoff === undefined ? null : !!+w.wifi_onoff; kv($("kvWifi"), [["2.4 GHz", w.main2g_ssid], ["5 GHz", w.main5g_ssid]]); fill($("wifiBtns"), one("all", "全部 WiFi", all), one("2g", " 2.4 GHz", o(w.radio2_disabled)), one("5g", " 5 GHz", o(w.radio5_disabled)));
+}
+async function loadLed() {
+  const b = await batch(["led", "led_night"]), out = [];
+  if (b.led && b.led.switch !== undefined) { const on = +b.led.switch; out.push(h("button", { onclick: e => change(e.target, { send: () => api("led_set", { switch: on ? 0 : 1, offtime: b.led.offtime || 15 }), check: async () => { const x = (await batch(["led"])).led; return x && +x.switch === (on ? 0 : 1); } }).then(loadLed) }, on ? "关闭指示灯" : "打开指示灯")); }
+  if (b.led_night && b.led_night.switch !== undefined) { const on = +b.led_night.switch; out.push(h("button", { onclick: e => change(e.target, { send: () => api("led_night_set", on ? { switch: 0 } : { switch: 1, starttime: "22:00", endtime: "07:00" }), check: async () => { const x = (await batch(["led_night"])).led_night; return x && +x.switch === (on ? 0 : 1); } }).then(loadLed) }, on ? "关闭夜间熄灯" : "22:00 到 07:00 熄灯")); }
+  fill($("ledBtns"), out.length ? out : h("span", { class: "note" }, "这个固件没有指示灯接口"));
+}
+const ACTS = [["reboot", "重启路由器"], ["reconnect", "重新拨号"], ["data_on", "打开数据"], ["data_off", "关闭数据"], ["wifi_on", "打开 WiFi"], ["wifi_off", "关闭 WiFi"], ["mode", "切换网络制式"], ["reset_locks", "恢复默认锁定设置"], ["sh", "执行命令"]], DOW = "日一二三四五六"; let tasks = [];
+async function loadTasks() {
+  const r = await api("tasks"); if (!r.ok) return; tasks = r.tasks; $("tkLog").textContent = r.log || "还没有执行过";
+  fill($("taskList"), table(["启用", "时间", "星期", "动作", "参数", ""], tasks.map((t, i) => [h("input", { type: "checkbox", checked: t[1] === "1", "aria-label": "启用", onchange: e => { t[1] = e.target.checked ? "1" : "0"; saveTasks(); } }), t[2], t[3].length === 7 ? "每天" : [...t[3]].map(d => DOW[d]).join("、"), (ACTS.find(a => a[0] === t[4]) || [])[1], t[4] === "sh" ? unhex(t[5]) : t[5], h("div", { class: "row", style: "margin:0" }, h("button", { class: "sm", onclick: async e => { if (!await ask("立即执行？", (ACTS.find(a => a[0] === t[4]) || [])[1], "执行")) return; e.target.disabled = true; const x = await api("task_run", { act: t[4], arg: t[5] }, 310000); toast(x.ok ? "已执行" : "没有成功：" + (x.error || x.data)); loadTasks(); } }, "立即执行"), h("button", { class: "sm bad", onclick: () => { tasks.splice(i, 1); saveTasks(); } }, "删除"))]), "还没有任务"));
+}
+async function saveTasks() { const r = await api("tasks_save", { tasks: tasks.map(t => t.join("|")).join("\n") }); toast(r.ok ? "已保存" : r.error); loadTasks(); }
+
+// ---------------------------------------------------------------- 事件
+function bind() {
+  const on = (id, fn) => $(id).addEventListener("click", e => fn(e.target)), T = [["home", "状态"], ["lock", "锁频锁站"], ["net", "网络"], ["sms", "短信"], ["dev", "设备"], ["data", "流量"], ["tool", "工具"], ["sys", "系统"]];
+  $("tabs").append(...T.map(([k, name]) => h("button", { role: "tab", id: "tab-" + k, onclick: () => go(k) }, name)));
+  $("loginForm").addEventListener("submit", async e => { e.preventDefault(); const r = await api("login", { pw: $("pw").value }); if (!r.ok) { $("loginErr").textContent = r.error; return; } token = r.token; sessionStorage.setItem("adv2", token); $("pw").value = ""; start(); });
+  on("logout", async () => { await api("logout"); showLogin(""); }); $("rate").addEventListener("change", loop); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  // 用户动过的表单不再被读数覆盖，保存后恢复
+  for (const [k, ids] of [["lim", ["limOn", "limGb", "limPct"]], ["clr", ["clrOn", "clrDay"]], ["boot", ["bootText"]]]) ids.forEach(i => $(i).addEventListener("input", () => { S.dirty[k] = true; }));
+  $("mode").addEventListener("change", () => { S.dirty.mode = true; });
+  on("modeSet", async b => { const v = $("mode").value; await change(b, { ask: ["切换网络制式？", "切换时会断网十几秒。", "切换"], send: () => api("set_mode", { net_select: v }), check: async () => (await readNet()).net_select === v }); S.dirty.mode = false; });
+  document.querySelectorAll("[data-band]").forEach(b => b.addEventListener("click", async () => {
+    const k = b.dataset.band, box = { lte: "bLte", sa: "bSa", nsa: "bNsa" }[k], pick = [...$(box).querySelectorAll(":checked")].map(i => +i.value); if (!pick.length) return toast("至少勾选一个频段。");
+    await change(b, { ask: ["应用这些频段？", pick.map(x => (k === "lte" ? "B" : "n") + x).join("、") + "。会重新搜网，选错会没有网络。", "应用"], send: () => k === "lte" ? api("band_lte", { lte_band_mask: bandsToMask(pick) }) : k === "sa" ? api("band_sa", { nr5g_sa_band_lock: pick.join() }) : api("band_nsa", { nr5g_band: pick.join() }), check: async () => { const n = await readNet(); return sameSet(pick, k === "lte" ? maskToBands(n.lte_band_lock || "0") : listOf(k === "sa" ? n.nr5g_sa_band_lock : n.nr5g_nsa_band_lock)); } }); S.dirty[k] = false; }));
+  on("cSet", b => lockCell(b, $("cRat").value, $("cPci").value, $("cArfcn").value, $("cBand").value)); $("cRat").addEventListener("change", () => { $("cBandL").hidden = $("cRat").value === "lte"; }); $("cArfcn").addEventListener("change", () => { if ($("cRat").value === "nr" && !$("cBand").value) { const f = nrOf($("cArfcn").value, listOf(S.net.nr5g_sa_band_lock)); if (f && f.band) $("cBand").value = f.band; } });
+  on("cellOff", async b => { b.disabled = true; toast(await unlockCells() ? "没有小区锁了" : "没有解除成功，可以试试“恢复默认锁定设置”。"); b.disabled = false; refresh(true); });
+  on("resetLocks", b => change(b, { ask: ["恢复默认锁定设置？", "频段锁和小区锁都会清掉，会重新搜网。", "恢复"], send: () => api("reset_locks"), check: async () => { const n = await readNet(); return !pairs(n.lock_nr_cell).length && !pairs(n.lock_lte_cell).length; }, done: "已恢复默认" }).then(() => { S.dirty = {}; }));
+  on("nbrScan", async b => { if (!await ask("扫描邻区？", "扫描时会断网，大约 30 秒。", "扫描")) return; b.disabled = true; const r = await api("nbr_scan"); if (r.ok) { for (let i = 0; i < 9; i++) { await wait(4000); const x = await batch(["nbr_lte", "nbr_nr"]), rows = []; for (const [rat, d] of [["lte", x.nbr_lte], ["nr", x.nbr_nr]]) { const a = d && (Array.isArray(d) ? d : Object.values(d).find(Array.isArray)) || []; a.forEach(c => { const f = c.earfcn ?? c.arfcn ?? c.channel; if (num(c.pci) !== null && num(f)) rows.push({ rat, pci: +c.pci, arfcn: +f, ...(rat === "nr" ? nrOf(f, listOf(S.net.nr5g_sa_band_lock)) : lteOf(f)), rsrp: num(c.rsrp) }); }); } if (rows.length) S.nbr = rows; b.textContent = `扫描中，找到 ${rows.length} 个`; } toast(`扫描结束，找到 ${S.nbr.length} 个小区`); } else toast(r.error); b.textContent = "扫描邻区"; b.disabled = false; refresh(true); });
+  const wan = (b, q, set, check, done) => change(b, { ask: q, send: () => api("wwan_set", set), check, done, tries: 20 }), up = w => /(^|_)connected/.test(w.connect_status || "");
+  on("dataOn", b => wan(b, null, { connect_mode: 1, enable: 1 }, async () => up(await readWan()), "数据已连接")); on("dataOff", b => wan(b, ["关闭移动数据？", "所有设备都会断网。", "关闭"], { connect_mode: 0, enable: 0 }, async () => !up(await readWan()), "数据已断开"));
+  on("dataRe", async b => { if (await wan(b, ["重新拨号？", "会断网几秒。", "重拨"], { connect_mode: 0, enable: 0 }, async () => !up(await readWan()), "已断开，正在重连")) await wan(b, null, { connect_mode: 1, enable: 1 }, async () => up(await readWan()), "已重新连接"); else await api("wwan_set", { connect_mode: 1, enable: 1 }); });
+  on("roam", b => { const v = +S.wan.roam_enable ? 0 : 1; return wan(b, v ? ["打开数据漫游？", "漫游可能产生额外费用。", "打开"] : null, { roam_enable: v }, async () => +(await readWan()).roam_enable === v); });
+  on("apnAdd", async b => { const name = $("apnName").value.trim(), apn = $("apnApn").value.trim(); if (!name || !apn) return toast("名称和 APN 都要填。"); await change(b, { send: () => api("apn_add", { profilename: name, wanapn: apn, pdpType: $("apnPdp").value }), check: async () => ((await batch(["apn_manu"])).apn_manu?.apnListArray || []).some?.(a => a.profilename === name), done: "已保存，点“使用”才会生效" }); loadApn(); });
+  on("apnAuto", b => change(b, { ask: ["改回自动 APN？", "会重新拨号。", "改回"], send: () => api("apn_mode_set", { apn_mode: 0 }), check: async () => +(await batch(["apn_mode"])).apn_mode?.apn_mode === 0 }).then(loadApn));
+  const ST = { 1: "可用", 2: "当前", 3: "禁止" }, RAT = { 0: "2G", 2: "3G", 7: "4G", 13: "4G", 9: "5G", 11: "5G", 12: "5G" };
+  on("opScan", async b => { if (!await ask("搜索运营商？", "要一到三分钟，期间断网。", "搜索")) return; b.disabled = true; $("opNote").textContent = "正在搜索"; const r = await api("scan_start", {}, 60000); let list = []; if (r.ok) for (let i = 0; i < 60; i++) { await wait(3000); const x = await batch(["scan_list", "scan_status"]); list = operators(x.scan_list && x.scan_list.m_netselect_contents); if (list.length && i > 1) break; $("opNote").textContent = `正在搜索，已过 ${(i + 1) * 3} 秒`; } $("opNote").textContent = r.ok ? `找到 ${list.length} 个` : r.error; b.disabled = false;
+    fill($("opList"), table(["运营商", "代码", "制式", "状态", ""], list.map(o => [o.name, o.plmn, RAT[o.rat] || o.rat, ST[o.state] || "未知", h("button", { class: "sm", disabled: o.state === 3 || !can("register"), onclick: e => change(e.target, { ask: ["注册到 " + o.name + "？", "注册不上会没有网络，可以改回自动选择。", "注册"], send: () => api("register", { m_mcc_mnc: o.plmn, m_rat: o.rat }), check: async () => regState((await readNet()).network_type) === "ok" && +S.net.rmcc === +o.plmn.slice(0, 3), tries: 60, done: "已注册" }) }, "注册")]), "没有找到运营商")); });
+  on("opAuto", b => change(b, { send: () => api("register_auto"), check: async () => (await readNet()).net_select_mode !== "manual_select" }));
+  $("smsText").addEventListener("input", () => { const t = $("smsText").value, u = smsType(t) === "UNICODE", one = u ? 70 : 160, many = u ? 67 : 153; $("smsCount").textContent = t ? `${t.length} 字，${t.length <= one ? 1 : Math.ceil(t.length / many)} 条` : ""; });
+  on("smsSend", async b => { const num = $("smsNum").value.replace(/[\s-]/g, ""), t = $("smsText").value; if (!/^\+?\d{3,20}$/.test(num) || !t.trim()) return toast("请填写号码和内容。"); if (!await ask("发送短信？", `发给 ${num}。运营商可能收费。`, "发送")) return; b.disabled = true; const r = await api("sms_send", { number: num, sms_time: smsNow(), message_body: smsEncode(t), encode_type: smsType(t) }); const v = r.ok ? await smsDone(4) : false; toast(v ? "已发送" : v === null ? "路由器一直没有报告发送结果，请到列表里确认" : "发送失败" + (r.error ? "：" + r.error : ""), 8000); if (v) $("smsText").value = ""; b.disabled = false; loadSms(); });
+  on("smsLoad", loadSms); $("smsStore").addEventListener("change", loadSms); on("smsReadBtn", b => { const id = smsPicked(); return id ? change(b, { send: () => api("sms_read", { id }), done: "已标为已读" }).then(loadSms) : toast("先勾选短信。"); });
+  on("smsDel", async b => { const id = smsPicked(); if (!id) return toast("先勾选短信。"); if (!await ask("删除所选短信？", "删除后找不回来。", "删除")) return; b.disabled = true; const r = await api("sms_del", { id }); toast(r.ok && await smsDone(6) ? "已删除" : "没有确认删除成功"); b.disabled = false; loadSms(); });
+  on("devLoad", loadDev);
+  on("limSet", async b => { const en = $("limOn").checked, gb = parseFloat($("limGb").value), v = Math.round(gb * 1024 ** 3), pct = parseInt($("limPct").value, 10); if (en && (!(gb > 0) || !(pct >= 1 && pct <= 100))) return toast("上限和百分比填得不对。"); await change(b, { send: () => api("limit_set", en ? { enable: 1, type: 2, value: v, ratio: pct } : { enable: 0 }), check: async () => { const l = (await batch(["limit"])).limit; return l && !!+l.enable === en && (!en || +l.value === v); } }); S.dirty.lim = false; LOAD.data(); });
+  on("clrSet", async b => { const d = +$("clrDay").value, en = $("clrOn").checked ? 1 : 0; await change(b, { send: () => api("clearday_set", { enable: en, clearday: d }), check: async () => { const c = (await batch(["clearday"])).clearday; return c && +c.enable === en && (!en || +c.clearday === d); } }); S.dirty.clr = false; LOAD.data(); });
+  on("calSet", async b => { const v = Math.round(parseFloat($("calGb").value) * 1024 ** 3); if (!(v >= 0)) return toast("请填写已用流量。"); await change(b, { ask: ["校准本月流量？", "会改掉路由器记录的已用量。", "校准"], send: () => api("calib_set", { value: v }), done: "已提交，请核对上面的合计" }); LOAD.data(); });
+  on("ttlSet", b => { const v = +$("ttlVal").value; return change(b, { send: () => api("ttl_set", { ttl: v }), check: async () => { const r = await loadTtl(); return r.v4 === v; } }); }); on("ttlOff", b => change(b, { send: () => api("ttl_off"), check: async () => { const r = await loadTtl(); return r.ok && !r.v4 && !r.v6; }, done: "已关闭" }));
+  $("atPre").append(...[["ATI", "模块信息"], ["AT+CGMR", "固件版本"], ["AT+CPIN?", "SIM 状态"], ["AT+CSQ", "信号"], ["AT+COPS?", "运营商"], ["AT+CREG?", "网络注册"], ["AT+CEREG?", "4G 注册"], ["AT+C5GREG?", "5G 注册"], ["AT+CGDCONT?", "APN"], ["AT+CGACT?", "数据通道"], ["AT+CEER", "最近的拒绝原因"]].map(([c, t]) => h("button", { class: "sm", title: c, onclick: () => { $("atCmd").value = c; sendAt(); } }, t)));
+  const sendAt = async () => { const c = $("atCmd").value.trim(); if (!c) return; $("atSend").disabled = true; const o = $("atOut"); if (o.textContent.startsWith("还没有")) o.textContent = ""; const r = await api("at", { cmd: c }, 90000), d = r.data || {}; o.textContent += `> ${c}\n${r.ok ? d.ok ? d.resp ?? d.out ?? d.output ?? d.result ?? JSON.stringify(d, null, 1) : d.error || JSON.stringify(d) : r.error}\n\n`; o.scrollTop = o.scrollHeight; $("atSend").disabled = false; };
+  on("atSend", sendAt); $("atCmd").addEventListener("keydown", e => { if (e.key === "Enter") sendAt(); });
+  const past = []; let at = 0; const runTerm = async () => { const c = $("termCmd").value; if (!c.trim()) return; past.push(c); at = past.length; $("termCmd").value = ""; $("termGo").disabled = true; const o = $("termOut"), t = $("termT").value, r = await api("term", { cmd: c, cwd: $("termCwd").textContent, timeout: t }, t * 1000 + 10000); o.textContent += `${$("termCwd").textContent} # ${c}\n${r.ok ? r.out + (r.out && !r.out.endsWith("\n") ? "\n" : "") + (r.timeout ? "（超时，已终止）\n" : r.rc ? `（返回 ${r.rc}）\n` : "") : r.error + "\n"}`; if (r.ok) $("termCwd").textContent = r.cwd; o.scrollTop = o.scrollHeight; $("termGo").disabled = false; $("termCmd").focus(); };
+  on("termGo", runTerm); $("termCmd").addEventListener("keydown", e => { if (e.key === "Enter") runTerm(); else if (e.key === "ArrowUp" && at > 0) { $("termCmd").value = past[--at]; e.preventDefault(); } else if (e.key === "ArrowDown" && at < past.length) { $("termCmd").value = past[++at] || ""; e.preventDefault(); } });
+  on("spGo", async b => { b.disabled = true; const mb = +$("spMb").value, o = $("spOut"), H = { "X-Token": token }; try { o.textContent = "正在测下载"; let t = performance.now(); const r = await fetch("/down?mb=" + mb, { method: "POST", headers: H }); if (!r.ok) throw new Error("路由器拒绝了请求"); const rd = r.body.getReader(); let got = 0; for (;;) { const x = await rd.read(); if (x.done) break; got += x.value.length; } const d = got / (performance.now() - t) * 1000; if (got < mb * 1048576) throw new Error("下载中断"); o.textContent = "正在测上传"; t = performance.now(); const u = await (await fetch("/up", { method: "POST", headers: H, body: new Blob([new Uint8Array(mb * 1048576)]) })).json(); if (!u.ok) throw new Error(u.error); o.textContent = `下载 ${mbps(d)}，上传 ${mbps(u.bytes / (performance.now() - t) * 1000)}`; } catch (e) { o.textContent = "没有测成：" + e.message; } b.disabled = false; });
+  $("tkAct").append(...ACTS.map(a => h("option", { value: a[0] }, a[1]))); const arg = () => { const a = $("tkAct").value; $("tkArgL").hidden = a !== "sh" && a !== "mode"; $("tkArg").placeholder = a === "mode" ? "例如 Only_LTE" : "shell 命令"; }; $("tkAct").addEventListener("change", arg); arg(); $("tkDow").append(...[1, 2, 3, 4, 5, 6, 0].map(d => h("label", {}, h("input", { type: "checkbox", value: d, checked: true }), "周" + DOW[d])));
+  on("tkAdd", async () => { const a = $("tkAct").value, dow = [...$("tkDow").querySelectorAll(":checked")].map(i => i.value).sort().join(""), g = $("tkArg").value.trim(); if (!dow || !$("tkTime").value) return toast("请选择时间和星期。"); if ((a === "sh" || a === "mode") && !g) return toast("请填写参数。"); tasks.push(["t" + Date.now().toString(36), "1", $("tkTime").value.slice(0, 5), dow, a, a === "sh" ? hexOf(g) : a === "mode" ? g : ""]); await saveTasks(); });
+  on("bootSave", async () => { const r = await api("boot_save", { text: $("bootText").value }); if (r.ok) S.dirty.boot = false; toast(r.ok ? "已保存，下次开机执行" : r.error); });
+  on("reboot", b => change(b, { ask: ["重启路由器？", "大约两分钟内没有网络。", "重启"], send: () => api("reboot"), done: "正在重启，稍后刷新页面" }));
+  on("pwSet", async () => { const r = await api("passwd", { old: $("pwOld").value, new: $("pwNew").value }); if (r.ok) { $("pwOld").value = $("pwNew").value = ""; showLogin("口令已修改，请用新口令登录。"); } else toast(r.error); });
+  document.querySelectorAll("[data-log]").forEach(b => b.addEventListener("click", async () => { const r = await api("log", { which: b.dataset.log }), o = $("logOut"); o.hidden = false; o.textContent = r.ok ? r.text || "没有内容" : r.error; o.scrollTop = o.scrollHeight; }));
+}
+function go(k) { S.tab = k; $("app").dataset.tab = k; $("tab-" + k).scrollIntoView({ block: "nearest", inline: "center" }); document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "t-" + k)); document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.id === "tab-" + k)); render(); if (LOAD[k]) LOAD[k](); }
+function showLogin(msg) { token = ""; sessionStorage.removeItem("adv2"); clearTimeout(timer); $("app").hidden = true; $("login").style.display = "block"; $("loginErr").textContent = msg; $("pw").focus(); }
+async function start() {
+  const c = await api("caps"); if (!c.ok) return token ? showLogin(c.error) : undefined;
+  S.caps = c; $("login").style.display = "none"; $("app").hidden = false;
+  gate("modeSet", "set_mode"); gate("cSet", "cell_nr"); gate("nbrScan", "nbr_scan"); gate("resetLocks", "reset_locks"); gate(["dataOn", "dataOff", "dataRe", "roam"], "wwan_set"); gate("apnAdd", "apn_add"); gate("apnAuto", "apn_mode_set"); gate(["opScan"], "scan_start"); gate("smsSend", "sms_send"); gate("smsDel", "sms_del"); gate("smsReadBtn", "sms_read"); gate("limSet", "limit_set"); gate("clrSet", "clearday_set"); gate("calSet", "calib_set"); gate("reboot", "reboot");
+  if (!c.at) { $("atSend").disabled = true; $("atOut").textContent = "找不到 v1 的 AT 实现，AT 命令不可用。"; } if (!c.ttl) $("ttlSet").disabled = true;
+  $("trialNote").hidden = !c.trial; if (!CH[0].draw) CH.forEach(x => { x.draw = chart($("charts"), ...x.c); });
+  go(S.tab); const b = await batch(["sim", "version"]); S.sim = b.sim; S.ver = b.version; await refresh(true); loop();
+}
+const theme = t => { if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; localStorage.setItem("theme", t); document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeSet === t)); };
+document.querySelectorAll("[data-theme-set]").forEach(b => b.addEventListener("click", () => theme(b.dataset.themeSet))); theme(localStorage.getItem("theme") || "auto");
+bind(); if (token) start(); else showLogin("");
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+# 设备口令和会话，绝不能提交
+password
+token
+# 路由器备份，里面有口令和 WiFi 密码
+G5TS-backups/
+g5ts-*.tar.gz

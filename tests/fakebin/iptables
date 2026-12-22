@@ -1,0 +1,12 @@
+#!/bin/sh
+# 只记住 ADV_TTL 的数值，够 ttl.sh 用
+f=$FAKE_STATE.${0##*/}
+case "$*" in
+*"-N ADV_TTL") [ -e "$f" ] && exit 1; : >"$f" ;;
+*"-A ADV_TTL -j "*) echo "-A ADV_TTL $(echo "$*" | sed 's/.*ADV_TTL //')" >"$f" ;;
+*"-A POSTROUTING"*) echo 1 >"$f.jump" ;;
+*"-D POSTROUTING"*) [ -e "$f.jump" ] && rm "$f.jump" || exit 1 ;;
+*"-F ADV_TTL") [ -e "$f" ] && : >"$f" || exit 1 ;;
+*"-X ADV_TTL") rm "$f" 2>/dev/null || exit 1 ;;
+*"-S ADV_TTL") [ -e "$f" ] && { echo "-N ADV_TTL"; cat "$f"; } || exit 1 ;;
+esac

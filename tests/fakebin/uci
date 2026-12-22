@@ -1,0 +1,2 @@
+#!/bin/sh
+case "$*" in *network.lan.ipaddr) echo "${FAKE_LAN_IP:-127.0.0.1}" ;; *network.lan.netmask) echo 255.255.255.0 ;; *wan_ping_enable) echo 0 ;; *) exit 1 ;; esac

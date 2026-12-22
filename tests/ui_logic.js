@@ -1,0 +1,31 @@
+// 测试 index.html 里 @pure-begin 到 @pure-end 之间的换算函数
+const fs = require("fs"), path = require("path"), assert = require("assert");
+const src = fs.readFileSync(path.join(__dirname, "../panel/www/index.html"), "utf8").split("// @pure-begin")[1].split("// @pure-end")[0];
+const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade operators hexOf unhex sig cesq noSig withSig".split(" ");
+const f = new Function(src + `;return {${names}}`)(), eq = assert.deepStrictEqual;
+eq(f.maskToBands("0xa0080800d5"), [1, 3, 5, 7, 8, 20, 28, 38, 40]);
+eq(f.bandsToMask([1, 3, 5, 7, 8, 20, 28, 38, 40]), "687329509589");
+eq(f.maskToBands(""), []); eq(f.listOf("n28,78,"), [28, 78]);
+eq(f.nrOf(634080), { band: 78, mhz: 3511.2 }); eq(f.nrOf(634080, [77]).band, 77); eq(f.nrOf(431070), { band: 1, mhz: 2155.35 }); eq(f.nrOf(0), null);
+eq(f.lteOf(1300), { band: 3, mhz: 1815 }); eq(f.lteOf(9410).band, 28); eq(f.lteOf(38950).band, 40);
+eq(f.pairs("630,634080;"), [{ pci: 630, arfcn: 634080 }]); eq(f.pairs("0,0"), []); eq(f.pairs(",,"), []); eq(f.pairs("897,431070,1"), [{ pci: 897, arfcn: 431070 }]);
+eq(f.regState("LIMITED_SERVICE_SA"), "limited"); eq(f.regState("limited_service"), "limited"); eq(f.regState("SA"), "ok"); eq(f.regState("ENDC"), "ok"); eq(f.regState(""), "none"); eq(f.regState("NO_SERVICE"), "none");
+eq(f.lteCells({ lte_pci: 0, wan_active_channel: 0, lte_rsrp: 0 }), []); eq(f.nrCells({ nr5g_action_channel: 0 }), []);
+const lte = f.lteCells({ lteca: "300,3,3010,1300,20.0;12,7,1,3100,10.0;", ltecasig: "-101,-12,3.5,-70,0,2;", lte_rsrp: -95, lte_rsrq: -10, lte_snr: "12.0" });
+eq([lte.length, lte[0].band, lte[0].rsrp, lte[1].band, lte[1].rsrp, lte[1].sinr], [2, 3, -95, 7, -101, 3.5]);
+// 真机截图里的状态：驻着 B7，但信号字段是 0
+const g5 = { network_type: "LTE", lte_pci: 186, wan_active_channel: 2850, lte_rsrp: 0, lte_rsrq: 0, lte_snr: "", lteca: "", nr5g_action_channel: 0 };
+eq(f.lteCells(g5).map(c => [c.band, c.mhz, c.pci, c.rsrp]), [[7, 2630, 186, null]]); eq(f.lteCells({ ...g5, network_type: "SA" }), []); eq(f.noSig(g5), "lte"); eq(f.noSig({ ...g5, lte_rsrp: -90 }), ""); eq(f.noSig({ ...g5, network_type: "LIMITED_SERVICE" }), "");
+const cq = f.cesq("AT+CESQ\r\r\n+CESQ: 99,99,255,255,20,45\r\n\r\nOK"); eq([cq.lte, cq.nr.rsrp], [{ rsrp: -96, rsrq: -10 }, null]); eq(f.cesq("+CESQ: 99,99,255,255,255,255,65,70,83").nr, { rsrp: -87, rsrq: -11, sinr: 18 });
+eq(f.cesq("ERROR"), null); eq(f.cesq("+CESQ: 99,99,255,255,255,255"), null); eq(f.lteCells(f.withSig(g5, cq))[0].rsrp, -96); eq(f.withSig(g5, null), g5); eq(f.cesq(JSON.stringify({ resp: "\r\n+CESQ: 99,99,255,255,20,45\r\nOK" })).lte.rsrp, -96);
+const nr = f.nrCells({ nr5g_action_channel: 634080, nr5g_action_band: "n78", nr5g_pci: 630, nr5g_rsrp: -87, nr5g_snr: "18.5", nr5g_bandwidth: "100", nrca: "0,630,2,n78,640000,40,1,-90,-11,15,-60;0,1,2,n28,152000,10,1,-140,-43,0,0" });
+eq([nr.length, nr[0].sinr, nr[1].arfcn, nr[1].bw, nr[2].rsrp], [3, 18.5, 640000, 40, null]);
+for (const t of ["Hello", "你好，测试", "Emoji 😀 ok", "a\nb"]) eq(f.smsText(f.smsEncode(t)).t, t);
+eq(f.smsEncode("Hi"), "00480069"); eq(f.smsType("Hello [€] {~}"), "GSM7_default"); eq(f.smsType("`"), "UNICODE"); eq(f.smsType("你好"), "UNICODE");
+eq(f.smsText("qk3vZ0m1Yb7Jw5x9P0aRrA8sT2uVwXyZ==").enc, true); eq(f.smsText("").t, "");
+eq(f.smsNumber("+60120000000"), "+60120000000"); eq(f.smsNumber("0032003200310031"), "2211"); eq(f.smsNumber("60123456"), "60123456");
+eq(f.smsDate("26,08,24,01,32,59,+8"), "2026-08-24 01:32"); assert.match(f.smsNow(), /^\d\d(;\d\d){5};[+-]?\d{1,2}$/);
+eq(f.mbps(12.5e6), "100 Mbps"); eq(f.bytes(1536), "1.50 KB"); eq(f.bytes(0), "0 B"); eq(f.bytes(null), "—");
+eq(f.operators('2,"Telekom.de",26201,7;1,"vodafone","26202",12;'), [{ state: 2, name: "Telekom.de", plmn: "26201", rat: "7" }, { state: 1, name: "vodafone", plmn: "26202", rat: "12" }]);
+eq(f.unhex(f.hexOf("echo 中文")), "echo 中文"); eq(f.sig("0", -150, -1), null); eq(f.sig("-87", -150, -1), -87);
+console.log("ui logic ok");
