@@ -17,7 +17,9 @@ my $ETC   = $ENV{ADV_ETC} || '/etc/adv';      # 口令、TTL 配置、任务：�
 my $TMP   = $ENV{ADV_TMP} || '/tmp/adv2';     # 会话、日志：重启即清空
 my $PROC  = $ENV{ADV_PROC} || '/proc';
 my $SYSFS = $ENV{ADV_SYS} || '/sys';
-my $VERSION = '2.0.0';
+my $ZIMEI = $ENV{ADV_ZIMEI} || '/etc/zimei';  # 自定义 IMEI 的辅助脚本和目标值（2333、2334 共用）
+my $ZLOG  = $ENV{ADV_ZIMEI_LOG} || '/tmp/zimei.log';
+my $VERSION = '2.1.3';
 my $SESSION_TTL = 12 * 3600;
 my $MAX_BODY = 65536;
 mkdir $TMP, 0700 unless -d $TMP;
@@ -58,12 +60,17 @@ my %U = (
     limit        => ['r', $DA, 'get_wwandst_monthlimit', @WEB],
     clearday     => ['r', $DA, 'get_wwandst_clearday', @WEB],
     sim          => ['r', 'zwrt_zte_mdm.api', 'get_sim_info'],
+    imei         => ['r', 'zwrt_zte_mdm.api', 'get_imei'],    # 读当前 IMEI；写入见下面的 imei_set
     router       => ['r', $RT, 'router_get_status'],
     users        => ['r', $RT, 'router_get_user_list_num'],
     lan_list     => ['r', $RT, 'router_lan_access_list'],
     wifi_list    => ['r', $RT, 'router_wireless_access_list', ['start_id', 'I', 1], ['end_id', 'I', 64]],
     offline_list => ['r', $RT, 'router_offline_list', ['start_id', 'I', 1], ['end_id', 'I', 64]],
     wlan         => ['r', 'zwrt_wlan', 'report'],
+    # report 里没有单个频段的开关；原厂网页读的是 uci 的 disabled。只取这一项，不会带出 WiFi 密码
+    wifi_2g      => ['r', 'uci', 'get', ['config', 'S', 'wireless'], ['section', 'S', 'main_2g'], ['option', 'S', 'disabled']],
+    wifi_5g      => ['r', 'uci', 'get', ['config', 'S', 'wireless'], ['section', 'S', 'main_5g'], ['option', 'S', 'disabled']],
+    wifi_lbd     => ['r', 'uci', 'get', ['config', 'S', 'wireless'], ['section', 'S', 'zte_mbb'], ['option', 'S', 'lbd']],
     thermal      => ['r', 'zwrt_bsp.thermal', 'get_cpu_temp'],
     thermal_pol  => ['r', 'zwrt_bsp.thermal', 'get_policy'],
     led          => ['r', 'zwrt_led', 'get_ODU_switch_state'],
@@ -86,7 +93,7 @@ my %U = (
                      ['is_lte_band', 'S', '1'], ['lte_band_mask', 's', '^[1-9]\d{0,19}$']],
     band_lte_ext => ['w', $NW, 'nwinfo_set_lte_ext_band', ['lte_band', 's', $BANDS]],
     band_sa      => ['w', $NW, 'nwinfo_set_sa_bandlock', ['nr5g_sa_band_lock', 's', $BANDS]],
-    band_nsa     => ['w', $NW, 'nwinfo_set_sa_bandlock', ['nr5g_band', 's', $BANDS], ['nr5g_type', 'S', '1']],
+    band_nsa     => ['w', $NW, 'nwinfo_set_nrbandlock', ['nr5g_type', 'S', '1'], ['nr5g_band', 's', $BANDS]],
     cell_lte     => ['w', $NW, 'nwinfo_lock_lte_cell', ['lock_lte_pci', 's', '^\d{1,3}$'],
                      ['lock_lte_earfcn', 's', '^\d{1,6}$']],
     cell_nr      => ['w', $NW, 'nwinfo_lock_nr_cell', ['lock_nr_pci', 's', '^\d{1,4}$'],
@@ -95,9 +102,12 @@ my %U = (
     nbr_scan     => ['w', $NW, 'nwinfo_scan_nbr'],
     scan_start   => ['w', $NW, 'nwinfo_manual_scan'],
     register     => ['w', $NW, 'nwinfo_manual_register', ['m_mcc_mnc', 's', '^\d{5,6}$'], ['m_rat', 's', '^\d{1,2}$']],
-    register_auto => ['w', $NW, 'nwinfo_set_netselect', ['net_select_mode', 'S', 'auto_select']],
-    wwan_set     => ['w', $DA, 'set_wwaniface', @WEB, ['enable', 'i?', '^[01]$'], ['connect_mode', 'i?', '^[01]$'],
-                     ['roam_enable', 'i?', '^[01]$']],
+    # 改回自动选网 = 把当前制式原样再设一次。原厂没有别的入口，net_select_mode 这个参数固件也不认
+    register_auto => ['w', $NW, 'nwinfo_set_netselect',
+                     ['net_select', 's', '^(NETWORK_auto|WL_AND_5G|4G_AND_5G|LTE_AND_5G|Only_5G|Only_LTE)$']],
+    # 原厂把“连接或断开”和“拨号设置”分两次发。合在一起发 connect_mode=0,enable=0 会被拒绝（返回 2）
+    data_set     => ['w', $DA, 'set_wwaniface', @WEB, ['enable', 'i', '^[01]$']],
+    data_conf    => ['w', $DA, 'set_wwaniface', @WEB, ['connect_mode', 'i', '^[01]$'], ['roam_enable', 'i', '^[01]$']],
     limit_set    => ['w', $DA, 'set_wwandst_monthlimit', @WEB, ['enable', 'i', '^[01]$'], ['type', 'i?', '^2$'],
                      ['value', 's?', '^\d{1,18}$'], ['ratio', 'i?', '^([1-9]\d?|100)$']],
     clearday_set => ['w', $DA, 'set_wwandst_clearday', @WEB, ['enable', 'i', '^[01]$'],
@@ -124,9 +134,9 @@ my %U = (
     reboot       => ['w', $MC, 'device_reboot', ['moduleName', 'S', 'web']],
 );
 
-# 嵌套参数，单独拼
+# 嵌套参数，单独拼。原厂打开总开关时会带上双频合一的当前值
 my %WLAN = (
-    all  => sub { '{"zte_mbb":{"wifi_onoff":"' . $_[0] . '"},"source_module":"web"}' },
+    all  => sub { my $lbd = $_[0] ? field(ubus('wifi_lbd'), 'value') : ''; '{"zte_mbb":{"wifi_onoff":"' . $_[0] . '"' . ($lbd =~ /^[01]$/ ? ',"lbd":"' . $lbd . '"' : '') . '},"source_module":"web"}' },
     '2g' => sub { '{"main_2g":{"isTest":false,"disabled":"' . (1 - $_[0]) . '"},"source_module":"web"}' },
     '5g' => sub { '{"main_5g":{"isTest":false,"disabled":"' . (1 - $_[0]) . '"},"source_module":"web"}' },
 );
@@ -276,6 +286,130 @@ sub ubus {
     return ubus_raw($U{$name}[1], $U{$name}[2], $args);
 }
 
+# 从 ubus 的返回里取一个标量字段；没有就是空字符串
+sub field { my ($j, $k) = @_; return $j =~ /"\Q$k\E"\s*:\s*(?:"([^"]*)"|(-?[\d.]+))/ ? (defined $1 ? $1 : $2) : '' }
+
+# ---------------------------------------------------------------- 移动数据
+sub wan_state {
+    my $j = ubus('wwan');
+    return undef unless $j =~ /^\{"ok":1/;
+    my %w = map { $_ => field($j, $_) } qw(connect_mode enable roam_enable connect_status);
+    $w{up} = $w{connect_status} =~ /(?:^|_)connected/ ? 1 : 0;
+    return \%w;
+}
+
+sub wait_wan {
+    my ($up, $secs) = @_;
+    $secs = $ENV{ADV_WAN_WAIT} if $ENV{ADV_WAN_WAIT};    # 自动测试用它缩短等待
+    for (1 .. $secs) { sleep 1; my $w = wan_state(); return 1 if $w && $w->{up} == $up }
+    return 0;
+}
+
+# 是不是在国际漫游：1 是，0 不是，undef 现在看不出来（没有注册上）
+sub roaming {
+    my $n = ubus('netinfo');
+    return undef if field($n, 'network_type') =~ /LIMIT|NO.?SERV|SEARCH|UNKNOWN|^$/i;    # 没注册上时，漫游状态可能是上一次的
+    my $r = field($n, 'simcard_roam');
+    return 1 if $r =~ /^(International|Roaming)/i;
+    return 0 if $r =~ /^(Home|Internal)/i;
+    my ($net, $sim) = (field($n, 'rmcc'), field(ubus('sim'), 'mdm_mcc'));
+    return $net =~ /^[1-9]\d\d$/ && $sim =~ /^\d{3}$/ ? ($net != $sim ? 1 : 0) : undef;
+}
+
+sub fail { return '{"ok":0,"error":' . jstr($_[0]) . '}' }
+
+# 真机实测：漫游开关关着，enable=1 照样连上了漫游网络。所以不能指望那个开关，由这里把关
+sub data_on {
+    my ($roam_ok) = @_;
+    my $r = roaming();
+    return '{"ok":0,"roaming":1,"error":"现在是国际漫游，打开数据会产生漫游流量，所以没有打开"}' if $r && !$roam_ok;
+    return '{"ok":0,"unknown":1,"error":"现在没有网络，看不出是不是漫游，所以没有打开数据"}' if !defined $r && !$roam_ok;
+    my $w = wan_state() or return fail('读不到移动数据的状态');
+    if (-e "$ETC/data_auto") {    # 之前关数据时把自动拨号改成了手动，这里改回去
+        my $c = ubus('data_conf', { connect_mode => 1, roam_enable => $w->{roam_enable} || 0 });
+        return $c unless $c =~ /^\{"ok":1/;
+        unlink "$ETC/data_auto";
+    }
+    my $s = ubus('data_set', { enable => 1 });
+    return $s unless $s =~ /^\{"ok":1/;
+    return wait_wan(1, 40) ? '{"ok":1}' : fail('命令已接受，但 40 秒内没有连上。请检查信号、套餐和 APN');
+}
+
+sub data_off {
+    my $s = ubus('data_set', { enable => 0 });
+    return $s unless $s =~ /^\{"ok":1/;
+    return '{"ok":1}' if wait_wan(0, 12);
+    # 还连着，说明是自动拨号在维持，再把拨号方式改成手动
+    my $w = wan_state() or return fail('读不到移动数据的状态，不能确认已经断开');
+    return fail('命令已接受，但数据没有断开') unless $w->{connect_mode};
+    $s = ubus('data_conf', { connect_mode => 0, roam_enable => $w->{roam_enable} || 0 });
+    return $s unless $s =~ /^\{"ok":1/;
+    spew("$ETC/data_auto", "1\n");
+    return wait_wan(0, 12) ? '{"ok":1,"manual":1}' : fail('命令已接受，但数据没有断开');
+}
+
+# 重拨只用来恢复已经打开的数据，绝不把关着的数据打开。断不开就停下
+sub data_redial {
+    my $w = wan_state() or return fail('读不到移动数据的状态');
+    return fail('移动数据是关的，没有重拨') unless $w->{up} || $w->{enable};
+    my @k = $w->{enable} ? ('data_set', 'enable') : ('data_conf', 'connect_mode');
+    my %keep = $w->{enable} ? () : (roam_enable => $w->{roam_enable} || 0);
+    my $s = ubus($k[0], { %keep, $k[1] => 0 });
+    return $s unless $s =~ /^\{"ok":1/;
+    my $down = wait_wan(0, 15);
+    $s = ubus($k[0], { %keep, $k[1] => 1 });
+    return $s unless $s =~ /^\{"ok":1/;
+    return fail('数据没有断开，重拨没有发生') unless $down;
+    return wait_wan(1, 40) ? '{"ok":1}' : fail('已经断开并重新拨号，但 40 秒内没有连上');
+}
+
+# ---------------------------------------------------------------- 锁小区后的自动解除
+# 在路由器上单独跑一个进程看着，所以关掉网页也有效。状态写在 $TMP/guard：状态|制式|PCI|频点|截止时间
+my $GUARD_SECS = $ENV{ADV_GUARD_SECS} || 120;
+
+sub guard_state {
+    my ($st, $rat, $pci, $ch, $end) = split /\|/, (slurp("$TMP/guard", 200) || '');
+    return '{"ok":1,"state":""}' unless defined $end;
+    my $left = $end - time;
+    $st = 'lost' if $st eq 'run' && $left < -40;    # 看守进程没了（例如路由器重启过）
+    return '{"ok":1,"state":' . jstr($st) . ',"rat":' . jstr($rat) . qq(,"pci":$pci,"arfcn":$ch,"left":) . ($left > 0 ? $left : 0) . '}';
+}
+
+sub guard_start {
+    my ($rat, $pci, $ch) = @_;
+    my $end = time + $GUARD_SECS;
+    my $note = sub { spew("$TMP/guard", "$_[0]|$rat|$pci|$ch|$end") };
+    $note->('run');
+    my $pid = fork;
+    return 0 unless defined $pid;
+    return 1 if $pid;
+    setpgrp(0, 0);
+    alarm 0;
+    $SIG{HUP} = 'IGNORE';
+    open(STDIN, '<', '/dev/null'); open(STDOUT, '>', '/dev/null'); open(STDERR, '>', '/dev/null');
+    my @k = $rat eq 'nr' ? qw(lock_nr_cell nr5g_pci nr5g_action_channel) : qw(lock_lte_cell lte_pci wan_active_channel);
+    my $hit = 0;
+    while (time < $end) {
+        sleep 3;
+        exit 0 if (slurp("$TMP/guard", 200) || '') ne "run|$rat|$pci|$ch|$end";    # 又锁了别的小区，由新的看守接手
+        my $n = ubus('netinfo');
+        next unless $n =~ /^\{"ok":1/;
+        if (field($n, $k[0]) !~ /^$pci,$ch(?:,|$)/) { $note->('gone'); exit 0 }    # 已经手动解除
+        my $on = field($n, 'network_type') !~ /LIMIT|NO.?SERV|SEARCH|UNKNOWN|^$/i;
+        $hit = $on && field($n, $k[1]) eq $pci && field($n, $k[2]) eq $ch ? $hit + 1 : 0;
+        if ($hit >= 3) { $note->('ok'); exit 0 }
+    }
+    audit("guard release $rat $pci,$ch");
+    for (1 .. 3) {
+        $rat eq 'nr' ? ubus('cell_nr', { lock_nr_pci => 0, lock_nr_earfcn => 0, lock_nr_cell_band => 0 }) : ubus('cell_lte', { lock_lte_pci => 0, lock_lte_earfcn => 0 });
+        sleep 2;
+        my $n = ubus('netinfo');
+        if ($n =~ /^\{"ok":1/ && field($n, $k[0]) !~ /^\d+,[1-9]/) { $note->('freed'); exit 0 }
+    }
+    $note->('stuck');
+    exit 0;
+}
+
 # ---------------------------------------------------------------- 固件能力探测
 sub caps {
     my ($out, $rc) = run(['ubus', '-v', 'list'], 15, 4 * 1048576);
@@ -303,9 +437,10 @@ sub caps {
     push @rows, qq("wifi_set":{"call":"zwrt_wlan.set","have":$wl,"unknown_args":[]});
     my $at  = v1_handler() ? 1 : 0;
     my $ttl = -x "$ETC/ttl.sh" ? 1 : 0;
+    my $zimei = -x "$ZIMEI/atprobe.pl" && -x "$ZIMEI/apply.sh" ? 1 : 0;
     my $trial = -e "$DIR/trial" ? 1 : 0;
     return '{"ok":1,"version":' . jstr($VERSION) . ',"objects":' . scalar(keys %have) . ',"entry":' . entry()
-        . qq(,"trial":$trial,"at":$at,"ttl":$ttl,"calls":{) . join(',', @rows) . '}}';
+        . qq(,"trial":$trial,"at":$at,"ttl":$ttl,"imei":$zimei,"calls":{) . join(',', @rows) . '}}';
 }
 
 # 临时 root 入口（rootctl）有没有恢复干净：0 没有恢复，1 已恢复，null 无法判断
@@ -346,6 +481,7 @@ sub sys_status {
         $v /= 1000 if abs($v) > 1000;
         push @temp, '[' . jstr($type) . ',' . ($v + 0) . ']';
     }
+    push @temp, log_temp($up || 0) unless @temp;
     push @o, '"temp":[' . join(',', @temp) . ']';
 
     my @freq;
@@ -362,7 +498,8 @@ sub sys_status {
     for (split /\n/, $df) {
         next unless /^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\S+\s+(\/\S*)$/;
         my ($dev, $size, $used, $mnt) = ($1, $2, $3, $5);
-        next if !$size || $seen{$mnt}++ || $mnt =~ m{^/(dev|sys|proc|rom)};
+        # 100% 占用的是只读的系统分区；大小和用量都一样的是同一块存储挂了两次
+        next if !$size || $used >= $size || $mnt =~ m{^/(dev|sys|proc|rom)} || $seen{"$size,$used"}++;
         push @disk, '[' . jstr($mnt) . ",$size,$used]";
         last if @disk >= 12;
     }
@@ -378,6 +515,43 @@ sub sys_status {
     push @o, '"time":' . jstr(sprintf('%04d-%02d-%02d %02d:%02d:%02d', $t[5] + 1900, $t[4] + 1, @t[3, 2, 1, 0])), '"epoch":' . time;
     push @o, '"weak":' . ((password() || '') =~ /^(admin|password|12345678|)$/ ? 1 : 0);
     return '{"ok":1,' . join(',', @o) . '}';
+}
+
+# 这台 G5TS 没有 /sys 温度节点，也没有温度接口，但内核每 10 秒在日志里写一行
+# “[ 3649.161689] t_cpu     temperature is 60.”。读最后一行，结果留 8 秒，免得每次刷新都跑 dmesg
+sub log_temp {
+    my ($up) = @_;
+    my $f = "$TMP/temp";
+    my $old = slurp($f, 64);
+    if (!defined $old || time - ((stat $f)[9] || 0) > 8) {
+        my ($log) = run(['dmesg'], 5, 1048576);
+        $old = $log =~ /.*\[\s*(\d+)\.\d+\]\s*t_cpu\s+temperature is (-?\d+)/s ? "$1 $2" : '';
+        spew($f, $old);
+    }
+    return $old =~ /^(\d+) (-?\d+)$/ && $up - $1 < 180 ? ('["t_cpu",' . $2 . ']') : ();    # 太旧的不算
+}
+
+# 占内存最多的进程，以及卡在内核里等待的进程（它们会把“负载”撑高，但不占处理器）
+sub procs {
+    my (@p, @wait, $n);
+    for my $d (ls_dir($PROC, '^[0-9]+$')) {
+        my $t = slurp("$d/status", 8192);
+        next unless defined $t && $t =~ /^Name:\s*(.+)$/m;
+        my $name = $1;
+        $n++;
+        push @wait, $name if $t =~ /^State:\s*D/m;
+        next unless $t =~ /^VmRSS:\s*(\d+)/m;
+        my $rss = $1;
+        my ($anon) = $t =~ /^RssAnon:\s*(\d+)/m;
+        push @p, [$name, $rss, defined $anon ? $anon : $rss, $d =~ /(\d+)$/];
+    }
+    @p = sort { $b->[2] <=> $a->[2] || $b->[1] <=> $a->[1] } @p;
+    my %mem = (slurp("$PROC/meminfo", 65536) || '') =~ /^(\w+):\s+(\d+)/mg;
+    my $own = 0;
+    $own += $_->[2] for @p;
+    my @top = map { '[' . jstr($_->[0]) . ",$_->[1],$_->[2],$_->[3]]" } @p[0 .. ($#p > 14 ? 14 : $#p)];
+    return '{"ok":1,"count":' . ($n || 0) . ',"anon":' . $own . ',"top":[' . join(',', @top) . '],"wait":[' . join(',', map { jstr($_) } sort @wait) . '],'
+        . join(',', map { jstr($_) . ':' . ($mem{$_} || 0) } qw(MemTotal MemFree MemAvailable Buffers Cached Shmem Slab SReclaimable SUnreclaim KernelStack PageTables)) . '}';
 }
 
 sub net_rows {
@@ -456,12 +630,72 @@ sub at {
     return '{"ok":1,"data":' . clean_utf8($res) . '}';
 }
 
+# ---------------------------------------------------------------- 自定义 IMEI
+# 2333 的自定义 IMEI 页和开机脚本用的是 /etc/zimei：
+#   atprobe.pl  经 atserver 发 AT+CGSN=<IMEI>（写 modem）
+#   apply.sh    开机时按 imei 文件里的目标值再写一次；值会随 modem 重启丢失
+#   imei        最后一次成功写入的目标值
+# 这里只调用同一套辅助脚本，值也读写同一个文件，所以 2333 和 2334 可以互相对照。
+sub luhn_ok {
+    my ($s) = @_;
+    my ($sum, $alt) = (0, 0);
+    for (my $i = length($s) - 1; $i >= 0; $i--) {
+        my $d = substr($s, $i, 1) + 0;
+        if ($alt) { $d *= 2; $d -= 9 if $d > 9 }
+        $sum += $d;
+        $alt = !$alt;
+    }
+    return ($sum % 10) == 0;
+}
+
+sub imei_info {
+    my $cur = '';
+    my $g = ubus('imei');
+    $cur = field($g, 'imei') if $g =~ /^\{"ok":1/;
+    my $target = slurp("$ZIMEI/imei", 64);
+    $target = '' unless defined $target;
+    $target =~ s/\s+//g;
+    my $log = slurp($ZLOG, 20000);
+    $log = '' unless defined $log;
+    $log =~ s/^\s+|\s+$//g;
+    return '{"ok":1,"current":' . jstr($cur) . ',"target":' . jstr($target)
+        . ',"script":' . (-x "$ZIMEI/apply.sh" ? 1 : 0)
+        . ',"probe":' . (-x "$ZIMEI/atprobe.pl" ? 1 : 0)
+        . ',"log":' . jstr($log) . '}';
+}
+
+sub imei_set {
+    my ($imei) = @_;
+    $imei = defined $imei ? $imei : '';
+    $imei =~ s/^\s+|\s+$//g;
+    return fail('IMEI 必须是 15 位数字') unless $imei =~ /^\d{15}$/;
+    return fail('Luhn 校验失败：请检查 IMEI 的最后一位校验位') unless luhn_ok($imei);
+    return fail('没有安装 IMEI 写入脚本（/etc/zimei/atprobe.pl）') unless -x "$ZIMEI/atprobe.pl";
+    my ($out, $rc, $late) = run([$^X, "$ZIMEI/atprobe.pl", $ENV{ADV_AT_SOCK} || '/tmp/AT_SERVER_MSG',
+        "AT+CGSN=$imei"], 45, 65536);
+    my $reply = $out;
+    $reply = $1 if $out =~ /TEXT=(.*)$/s;
+    $reply =~ s/<NUL>//g;
+    $reply =~ s/\r//g;
+    if ($rc || $late || $reply !~ /\bOK\b/) {
+        $reply =~ s/^\s+|\s+$//g;
+        return fail('modem 写入未确认' . ($late ? '（超时）' : $rc ? "（返回 $rc）" : '') . ': ' . substr($reply, 0, 300));
+    }
+    spew("$ZIMEI/imei", "$imei\n", 0644) or return fail("无法保存 $ZIMEI/imei");
+    run(['uci', 'set', "zwrt_zte_mdm.device_info.imei=$imei"], 10, 4096);
+    run(['uci', 'commit', 'zwrt_zte_mdm'], 10, 4096);
+    run(['nv', 'set', "imei=$imei"], 10, 4096);
+    run(['nv', 'save'], 10, 4096);
+    if (open(my $lf, '>>', $ZLOG)) { print $lf "set via web: $imei\n"; close $lf }
+    return imei_info();
+}
+
 # ---------------------------------------------------------------- 定时任务
 my %TASK = (
     reboot      => sub { ubus('reboot') },
-    data_on     => sub { ubus('wwan_set', { connect_mode => 1, enable => 1 }) },
-    data_off    => sub { ubus('wwan_set', { connect_mode => 0, enable => 0 }) },
-    reconnect   => sub { ubus('wwan_set', { connect_mode => 0, enable => 0 }); sleep 5; ubus('wwan_set', { connect_mode => 1, enable => 1 }) },
+    data_on     => sub { for (1 .. 12) { last if defined roaming(); sleep 5 } data_on(0) },    # 没有网络时最多等 1 分钟；漫游时不会打开
+    data_off    => sub { data_off() },
+    reconnect   => sub { my $r = roaming(); $r ? fail('现在是国际漫游，没有重新拨号') : data_redial() },
     mode        => sub { ubus('set_mode', { net_select => $_[0] }) },
     reset_locks => sub { ubus('reset_locks') },
     wifi_on     => sub { ubus_raw('zwrt_wlan', 'set', $WLAN{all}->(1)) },
@@ -538,7 +772,6 @@ sub tick {
 # ---------------------------------------------------------------- 终端
 sub term {
     my ($cmd, $cwd, $timeout) = @_;
-    return '{"ok":0,"error":"请先把后台口令从弱口令改掉，再使用终端"}' if (password() || '') =~ /^(admin|password|12345678|)$/;
     return '{"ok":0,"error":"命令为空或过长"}' unless defined $cmd && length $cmd && length($cmd) <= 8000;
     $cwd = '/' unless defined $cwd && $cwd =~ m{^/} && -d $cwd;
     $timeout = 15 unless defined $timeout && $timeout =~ /^\d+$/ && $timeout >= 1 && $timeout <= 120;
@@ -617,10 +850,25 @@ sub act {
         @names = @names[0 .. 19] if @names > 20;
         return '{"ok":1,"data":{' . join(',', map { jstr($_) . ':' . ubus($_, $p) } @names) . '}}';
     }
+    if ($a eq 'data_on')     { audit('data_on' . ($p->{roam_ok} ? ' roam_ok' : '')); return data_on(($p->{roam_ok} || '') eq '1') }
+    if ($a eq 'data_off')    { audit($a); return data_off() }
+    if ($a eq 'data_redial') { audit($a); return data_redial() }
+    return guard_state() if $a eq 'guard';
+    return fail('请用 data_on 或 data_off') if $a eq 'data_set';    # 不让人绕过漫游检查
+    if ($a eq 'data_conf' && ($p->{connect_mode} || '') eq '1') {    # 手动改成自动，可能会自己连上
+        my $w = wan_state();
+        return fail('现在可能是漫游，改成自动拨号会自己连上网。要用数据的话，请先打开移动数据再改') if $w && !$w->{up} && !$w->{connect_mode} && (!defined roaming() || roaming());
+    }
+    my ($rat, $pci, $ch) = $a =~ /^cell_(nr|lte)$/ ? ($1, map { int($_ || 0) } @$p{"lock_$1_pci", "lock_$1_earfcn"}) : ('', 0, 0);
+    return fail('频点不能是 0，这样会锁在一个不存在的小区上') if $pci && !$ch;
     if ($U{$a}) {
         audit("$a " . join(' ', map { "$_=" . substr($p->{$_}, 0, 60) } grep { !/^(action|token|message_body|number)$/ } sort keys %$p))
             if $U{$a}[0] eq 'w';
-        return ubus($a, $p);
+        my $res = ubus($a, $p);
+        if ($res =~ /^\{"ok":1/ && $ch && ($p->{guard} || '') eq '1') {
+            guard_start($rat, $pci, $ch) or return fail('小区已锁定，但自动解除没有启动。连不上时请手动解除');
+        }
+        return $res;
     }
     if ($a eq 'wifi_set') {
         return '{"ok":0,"error":"参数不合法"}' unless $WLAN{ $p->{target} || '' } && defined $p->{on} && $p->{on} =~ /^[01]$/;
@@ -629,6 +877,7 @@ sub act {
     }
     return caps()       if $a eq 'caps';
     return sys_status() if $a eq 'sys';
+    return procs()      if $a eq 'procs';
     return ttl_status() if $a eq 'ttl';
     if ($a eq 'ttl_set') {
         return '{"ok":0,"error":"TTL 必须是 1 到 255"}' unless defined $p->{ttl} && $p->{ttl} =~ /^\d{1,3}$/ && $p->{ttl} >= 1 && $p->{ttl} <= 255;
@@ -636,6 +885,8 @@ sub act {
         return ttl_change('set', int $p->{ttl});
     }
     if ($a eq 'ttl_off') { audit('ttl_off'); return ttl_change('off') }
+    return imei_info() if $a eq 'imei_info';
+    if ($a eq 'imei_set') { audit('imei_set'); return imei_set($p->{imei}) }
     return at('AT+CESQ') if $a eq 'cesq';    # 界面自动读信号用，不写操作记录
     if ($a eq 'at')      { audit('at ' . (defined $p->{cmd} ? $p->{cmd} : '')); return at($p->{cmd}) }
     return term($p->{cmd}, $p->{cwd}, $p->{timeout}) if $a eq 'term';

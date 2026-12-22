@@ -9,7 +9,7 @@ if not BUSYBOX or "tcpsvd" not in subprocess.run([BUSYBOX, "--list"], capture_ou
 
 
 class Panel:
-    def __init__(self, port, password="test-Pass-123", mode="", trial=False, lan_ip="127.0.0.1"):
+    def __init__(self, port, password="test-Pass-123", mode="", trial=False, lan_ip="127.0.0.1", **env):
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="adv2test"))
         self.port, self.token = port, ""
         self.base = f"http://{lan_ip}:{port}"
@@ -22,6 +22,12 @@ class Panel:
         shutil.copy(ROOT / "panel/ttl.sh", self.etc / "ttl.sh")
         (self.etc / "v1").mkdir()
         shutil.copy(ROOT / "tests/fake_v1.pl", self.etc / "v1/advd.pl")
+        self.zimei = self.tmp / "zimei"
+        self.zimei.mkdir()
+        shutil.copy(ROOT / "panel/zimei/apply.sh", self.zimei / "apply.sh")
+        (self.zimei / "atprobe.pl").symlink_to(ROOT / "tests/fakebin/atprobe.pl")
+        (self.zimei / "imei").write_text("004999010640000\n")
+        (self.tmp / "state.json.imei").write_text("004999010640000\n")
         (self.etc / "password").write_text(password)
         if trial:
             (self.dir / "trial").touch()
@@ -29,8 +35,9 @@ class Panel:
         (self.tmp / "bin").mkdir()
         (self.tmp / "bin/busybox").symlink_to(pathlib.Path(BUSYBOX).resolve())
         self.env = {**os.environ, "PATH": f"{self.tmp}/bin:{fake}:" + os.environ["PATH"], "ADV_PATH_PREFIX": fake, "ADV_ETC": str(self.etc),
-                    "ADV_TMP": str(self.tmp / "run"), "ADV_PORT": str(port), "FAKE_STATE": str(self.tmp / "state.json"),
-                    "FAKE_MODE": mode, "FAKE_LAN_IP": lan_ip}
+                    "ADV_TMP": str(self.tmp / "run"), "ADV_PORT": str(port), "ADV_ZIMEI": str(self.zimei),
+                    "ADV_ZIMEI_LOG": str(self.tmp / "zimei.log"), "FAKE_STATE": str(self.tmp / "state.json"),
+                    "FAKE_MODE": mode, "FAKE_LAN_IP": lan_ip, **env}
 
     def start(self, **kw):
         subprocess.run([BUSYBOX, "ash", str(self.dir / "start.sh")], env=self.env, check=True, timeout=10, **kw)

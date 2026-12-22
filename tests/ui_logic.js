@@ -1,7 +1,7 @@
 // 测试 index.html 里 @pure-begin 到 @pure-end 之间的换算函数
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = fs.readFileSync(path.join(__dirname, "../panel/www/index.html"), "utf8").split("// @pure-begin")[1].split("// @pure-end")[0];
-const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade operators hexOf unhex sig cesq noSig withSig".split(" ");
+const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade level operators hexOf unhex sig cesq noSig withSig cellsNow real roamOf wanUp wanText simText atText memSplit luhnOk".split(" ");
 const f = new Function(src + `;return {${names}}`)(), eq = assert.deepStrictEqual;
 eq(f.maskToBands("0xa0080800d5"), [1, 3, 5, 7, 8, 20, 28, 38, 40]);
 eq(f.bandsToMask([1, 3, 5, 7, 8, 20, 28, 38, 40]), "687329509589");
@@ -25,7 +25,19 @@ eq(f.smsEncode("Hi"), "00480069"); eq(f.smsType("Hello [€] {~}"), "GSM7_defaul
 eq(f.smsText("qk3vZ0m1Yb7Jw5x9P0aRrA8sT2uVwXyZ==").enc, true); eq(f.smsText("").t, "");
 eq(f.smsNumber("+60120000000"), "+60120000000"); eq(f.smsNumber("0032003200310031"), "2211"); eq(f.smsNumber("60123456"), "60123456");
 eq(f.smsDate("26,08,24,01,32,59,+8"), "2026-08-24 01:32"); assert.match(f.smsNow(), /^\d\d(;\d\d){5};[+-]?\d{1,2}$/);
+eq([null, undefined, -64, -85, -86, -100, -110, -111].map(f.level), [0, 0, 4, 4, 3, 3, 2, 1]);
 eq(f.mbps(12.5e6), "100 Mbps"); eq(f.bytes(1536), "1.50 KB"); eq(f.bytes(0), "0 B"); eq(f.bytes(null), "—");
 eq(f.operators('2,"Telekom.de",26201,7;1,"vodafone","26202",12;'), [{ state: 2, name: "Telekom.de", plmn: "26201", rat: "7" }, { state: 1, name: "vodafone", plmn: "26202", rat: "12" }]);
 eq(f.unhex(f.hexOf("echo 中文")), "echo 中文"); eq(f.sig("0", -150, -1), null); eq(f.sig("-87", -150, -1), -87);
+// 下面的值都在真机上见过
+eq(f.pairs("65535,65535;"), []); eq(f.pairs("65535,65535;186,2850;"), [{ pci: 186, arfcn: 2850 }]);
+const g5l = { lteca: "186,7,2,2850,20.0;", ltecasig: "", lte_rsrp: -90, nr5g_action_channel: 634080, nr5g_pci: 630, nr5g_rsrp: -87 };
+eq([f.cellsNow({ ...g5l, network_type: "LIMITED_SERVICE_SA" }).lte.length, f.cellsNow({ ...g5l, network_type: "NO_SERVICE" }).nr.length, f.cellsNow({ ...g5l, network_type: "LTE" }).lte[0].pci], [0, 0, 186]);
+eq(f.lteCells({ lteca: "30731,0,0,0,0;", network_type: "LTE" }), []); eq(f.lteCells({ lteca: "30731,7,2,2850,20.0;" }), []);
+eq(["0", "null", "", undefined, "10.0.0.2"].map(f.real), ["", "", "", "", "10.0.0.2"]); eq(["Home", "Internal", "International", "Roaming", ""].map(x => f.roamOf({ simcard_roam: x })), ["home", "dom", "intl", "intl", ""]);
+eq(["ipv4_connected", "ipv4_ipv6_connected", "disconnected", "connecting"].map(x => f.wanUp({ connect_status: x })), [true, true, false, false]); eq(f.wanText({ connect_status: "ipv4_connected" }), "已连接，IPv4"); eq(f.wanText({ connect_status: "disconnected" }), "没有连接");
+eq(["sim ready", "sim pin", "sim puk"].map(f.simText), ["正常", "需要 PIN 码", "被锁住，需要 PUK 码"]); eq(f.atText({ ok: 1, text: "AT+CSQ\r\r\n+CSQ: 20,99\r\n\r\nOK\r\n", raw: "41" }), "+CSQ: 20,99\nOK");
+const mm = { MemTotal: 278200, MemFree: 30100, Buffers: 19600, Cached: 66000, SReclaimable: 8000, Shmem: 400, SUnreclaim: 60000, KernelStack: 4000, PageTables: 3000, anon: 50000 }; eq(f.memSplit(mm).reduce((a, x) => a + x[1], 0), mm.MemTotal);
+eq(f.luhnOk("490154203237518"), true); eq(f.luhnOk("356938035643809"), true); eq(f.luhnOk("004999010640000"), true);
+eq(f.luhnOk("123456789012345"), false); eq(f.luhnOk("490154203237519"), false);
 console.log("ui logic ok");

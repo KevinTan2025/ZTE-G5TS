@@ -42,7 +42,8 @@ class Deploy(unittest.TestCase):
         (self.a / "extra.bin").write_bytes(bytes(range(256)) * 40); (self.a / "empty").touch(); (self.r / "etc/rc.local").write_text("# 别人的内容\n"); (self.r / "etc/config").mkdir(); (self.r / "etc/config/wireless").write_text("key secret\n")
         fake = str(ROOT / "tests/fakebin")
         self.env = {**os.environ, "PATH": f"{self.r}/bin:{fake}:" + os.environ["PATH"], "ADV_PATH_PREFIX": fake, "ADV_ETC": str(self.a), "BUSYBOX": BUSYBOX,
-                    "ADV_TMP": str(self.r / "tmp/adv2"), "FAKE_STATE": str(self.r / "state.json"), "FAKE_LAN_IP": "127.0.0.1", "ADV2_TEST_ROOT": str(self.r), "G5TS_PW": "x", "ADV_PW": "admin"}
+                    "ADV_TMP": str(self.r / "tmp/adv2"), "ADV_ZIMEI": str(self.r / "etc/zimei"), "ADV_ZIMEI_LOG": str(self.r / "tmp/zimei.log"),
+                    "FAKE_STATE": str(self.r / "state.json"), "FAKE_LAN_IP": "127.0.0.1", "ADV2_TEST_ROOT": str(self.r), "G5TS_PW": "x", "ADV_PW": "admin"}
         subprocess.run([BUSYBOX, "ash", self.a / "start.sh"], env=self.env, check=True)
         self.before = self.files()
         for _ in range(30):
@@ -73,8 +74,13 @@ class Deploy(unittest.TestCase):
     def test_trial_and_remove(self):
         self.dep("trial")
         self.assertEqual((self.page(2333), self.page(2334)), ("v1 page", "v2")); self.assertEqual(self.files(), self.before); self.assertEqual(len(self.backups()), 1)
+        z = self.r / "etc/zimei"
+        self.assertEqual((z / "atprobe.pl").read_bytes(), (ROOT / "panel/zimei/atprobe.pl").read_bytes())
+        self.assertEqual((z / "apply.sh").read_bytes(), (ROOT / "panel/zimei/apply.sh").read_bytes())
+        self.assertEqual((self.r / "etc/rc.local").read_text().count("ZIMEI_REAPPLY_START"), 1)
         self.dep("trial"); self.assertEqual(self.page(2334), "v2")
-        p = Panel(2334, "127.0.0.1"); p.login("admin"); self.assertEqual(p.api("caps")["trial"], 1); self.assertEqual(p.api("at", cmd="ATI")["data"]["ok"], 1)
+        self.assertEqual((self.r / "etc/rc.local").read_text().count("ZIMEI_REAPPLY_START"), 1, "重复安装不能重复追加 rc.local")
+        p = Panel(2334, "127.0.0.1"); p.login("admin"); self.assertEqual(p.api("caps")["trial"], 1); self.assertEqual(p.api("caps")["imei"], 1); self.assertEqual(p.api("at", cmd="ATI")["data"]["ok"], 1)
         self.dep("remove"); time.sleep(0.3)
         self.assertEqual((self.page(2333), self.page(2334)), ("v1 page", None)); self.assertFalse((self.r / "etc/adv2").exists())
 
@@ -82,7 +88,7 @@ class Deploy(unittest.TestCase):
         self.dep("trial"); self.dep("promote")
         self.assertEqual((self.page(2333), self.page(2334)), ("v2", None))
         p = Panel(2333, "127.0.0.1"); p.login("admin")
-        self.assertEqual(p.api("at", cmd="AT+CSQ")["data"]["resp"], "AT+CSQ\r\nOK"); self.assertEqual(p.api("ttl")["v4"], 64)
+        self.assertEqual(p.api("at", cmd="AT+CSQ")["data"]["text"], "AT+CSQ\r\nOK"); self.assertEqual(p.api("ttl")["v4"], 64)
         self.dep("promote"); self.assertEqual(self.page(2333), "v2")    # 再装一次不能把 v2 当成 v1 备份
         self.dep("rollback"); time.sleep(0.5)
         self.assertEqual(self.page(2333), "v1 page")

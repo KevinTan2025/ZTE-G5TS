@@ -5,19 +5,21 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from env import ROOT, Panel
 
-SECRET = ["89600000000000000000", "10.0.0.2", "192.168.0.", "2001:db8", "AA:BB:CC", "11:22:33", "60120000000", "4F60597D", "TestNet", "phone", "onerror", "4660001"]
+SECRET = ["89600000000000000000", "10.0.0.2", "192.168.0.", "2001:db8", "AA:BB:CC", "11:22:33", "60120000000", "4F60597D", "TestNet", "phone", "onerror", "4660001", "004999010640000"]
 
 
 def verify(port, mode="", *args):
-    p = Panel(port, mode=mode).start()
+    p = Panel(port, mode=mode, ADV_WAN_WAIT="4").start()
     try:
         p.login()
-        old = {k: p.api(k)["data"] for k in ("netinfo", "clearday", "limit", "led", "wlan")}
-        r = subprocess.run([sys.executable, ROOT / "tools/verify.py", "--port", str(port), "--yes", "--out", p.tmp / "rep", *args], capture_output=True, text=True, timeout=70,
+        old = {k: p.api(k)["data"] for k in ("netinfo", "clearday", "limit", "led_night", "wlan", "wifi_2g", "wwan")}
+        r = subprocess.run([sys.executable, ROOT / "tools/verify.py", "--port", str(port), "--yes", "--out", p.tmp / "rep", *args], capture_output=True, text=True, timeout=110,
                            env={**os.environ, "G5TS_HOST": "127.0.0.1", "ADV_PW": "test-Pass-123", "VERIFY_MAX_WAIT": "3"})
         rep = sorted((p.tmp / "rep").glob("*"))
         text = "".join(f.read_text() for f in rep)
         res = {x["name"]: x["result"] for x in json.loads(rep[0].read_text())["results"]} if rep else {}
+        if rep and os.environ.get("SHOW_SLOW"):
+            print(port, mode, sorted(((x["secs"], x["name"]) for x in json.loads(rep[0].read_text())["results"]), reverse=True)[:5], flush=True)
         now = {k: p.api(k)["data"] for k in old}
         return r, res, text, old, now, p.api("ttl"), p.api("tasks")["tasks"], p.api("boot")["text"], p.state()["calls"]
     finally:
@@ -28,7 +30,7 @@ class V(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with ThreadPoolExecutor(9) as ex:
-            f = [ex.submit(verify, 23401), ex.submit(verify, 23402, "", "--write", "--disrupt", "--wifi", "--sms-to", "+60111111111"),
+            f = [ex.submit(verify, 23401), ex.submit(verify, 23402, "", "--write", "--disrupt", "--wifi", "--scan", "--sms-to", "+60111111111"),
                  ex.submit(verify, 23403, "liar", "--write", "--disrupt"), ex.submit(verify, 23404, "limited", "--write", "--disrupt"),
                  ex.submit(verify, 23405, "roam", "--sim"), ex.submit(verify, 23406, "roam_on", "--sim"), ex.submit(verify, 23407, "limited", "--sim"),
                  ex.submit(verify, 23408, "roam_zero", "--sim"), ex.submit(verify, 23409, "roam_sticky", "--sim")]
@@ -38,14 +40,14 @@ class V(unittest.TestCase):
         r, res, text, old, now, *_, calls = self.ro
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertFalse([c for c in calls if "set" in c[1].split("_")[0:2] or "lock" in c[1] or "send" in c[1] or "delete" in c[1]])
-        self.assertEqual((res["网络和信号"], res["4G 邻区列表"], res["AT 命令"], res["内网测速"], res["没有登录时拒绝请求"]), ("通过", "固件没有", "通过", "通过", "通过"))
+        self.assertEqual((res["网络和信号"], res["温度"], res["AT 命令"], res["内网测速"], res["没有登录时拒绝请求"]), ("通过", "固件没有", "通过", "通过", "通过"))
         self.assertNotIn("TTL 固定", res)
 
     def test_full_run_restores_everything(self):
         r, res, text, old, now, ttl, tasks, boot, calls = self.full
         out = r.stdout + r.stderr
         self.assertEqual([k for k, v in res.items() if v == "失败"], ["锁 4G 小区"], out)    # 替身模拟 G5TS 不接受 4G 锁小区
-        for k in ("锁 5G 小区", "4G 频段少勾一个", "切换制式 Only_LTE", "关闭再打开数据", "开关 2.4G WiFi", "每月清零日", "流量上限", "新增和删除 APN（不启用）", "定时任务", "发短信", "设置已恢复"):
+        for k in ("锁 5G 小区", "4G 频段少勾一个", "切换制式 Only_LTE", "关闭再打开数据", "开关 2.4G WiFi", "搜索运营商", "夜间熄灯", "每月清零日", "流量上限", "新增和删除 APN（不启用）", "定时任务", "发短信", "设置已恢复"):
             self.assertEqual(res[k], "通过", out)
         self.assertEqual(res["4G 频段"], "同值写回通过")
         for d in (old, now):
@@ -55,7 +57,7 @@ class V(unittest.TestCase):
     def test_never_passes_when_router_only_claims_success(self):
         r, res, *_ = self.liar
         self.assertEqual(r.returncode, 1)
-        for k in ("4G 频段少勾一个", "SA 频段少勾一个", "切换制式 Only_LTE", "锁 5G 小区", "锁 4G 小区", "关闭再打开数据", "每月清零日", "流量上限", "指示灯", "新增和删除 APN（不启用）"):
+        for k in ("4G 频段少勾一个", "SA 频段少勾一个", "切换制式 Only_LTE", "锁 5G 小区", "锁 4G 小区", "关闭再打开数据", "每月清零日", "流量上限", "夜间熄灯", "新增和删除 APN（不启用）"):
             self.assertEqual(res[k], "失败", k)
 
     def test_unregistered_router(self):
@@ -67,7 +69,7 @@ class V(unittest.TestCase):
         r, res, text, old, now, *_, calls = self.sim
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual([res[k] for k in ("注册网络并读到信号", "收短信并能解码", "锁 4G 小区", "设置已恢复")], ["通过"] * 4, r.stdout)
-        self.assertIn("PCI 301，频点 1300，RSRP -96", text); self.assertIn("漫游状态 Roaming", text); self.assertIn("仍然连着它", text)
+        self.assertIn("PCI 301，频点 1300，RSRP -96", text); self.assertIn("漫游状态 International", text); self.assertIn("仍然连着它", text)
         writes = {c[1] for c in calls} - {c for c in (x[1] for x in calls) if c.startswith(("get", "zte_libwms_get", "zwrt_wms_get", "nwinfo_get", "router_", "nwinfo_m_", "report"))}
         self.assertEqual(writes, {"nwinfo_lock_lte_cell", "nwinfo_lock_nr_cell"})
         self.assertEqual(old, now)

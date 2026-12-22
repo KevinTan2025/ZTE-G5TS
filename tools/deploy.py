@@ -21,7 +21,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from panel import HOST, Panel, ask_password
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "panel"
-FILES = {"advd.pl": 0o700, "start.sh": 0o700, "ttl.sh": 0o700, "www/index.html": 0o600}
+FILES = {"advd.pl": 0o700, "start.sh": 0o700, "ttl.sh": 0o700, "www/index.html": 0o600,
+         "zimei/atprobe.pl": 0o755, "zimei/apply.sh": 0o755}
 
 # 脚本在 firewall reload 的上下文里执行，所以只做短操作，不等待、不联网
 HEAD = r"""
@@ -39,6 +40,19 @@ stop_port() {
 		p=${c#/proc/}
 		kill "${p%%/cmdline}" 2>/dev/null
 	done
+}
+# 自定义 IMEI 的辅助脚本由 2333、2334 共用。旧版 2333 装过的设备上已经有了，不覆盖。
+# 只在缺少时补上，并在 rc.local 里加一段开机重放（和 2333 自定义 IMEI 用的同一段名字）。
+install_imei() {
+	[ -d "$N/zimei" ] || return 0
+	mkdir -p $R/etc/zimei || die "建不了 /etc/zimei"
+	for f in atprobe.pl apply.sh; do
+		[ -e $R/etc/zimei/$f ] && continue
+		cp "$N/zimei/$f" $R/etc/zimei/$f && chmod 755 $R/etc/zimei/$f || die "安装 IMEI 脚本失败"
+	done
+	if [ -f $R/etc/rc.local ] && ! grep -q 'ZIMEI_REAPPLY_START' $R/etc/rc.local; then
+		printf '\n# ZIMEI_REAPPLY_START\n[ -x /etc/zimei/apply.sh ] && /etc/zimei/apply.sh\n# ZIMEI_REAPPLY_END\n' >> $R/etc/rc.local
+	fi
 }
 """
 
@@ -89,6 +103,7 @@ SWAP = {
 stop_port 2334
 [ -d $R/etc/adv2 ] && { [ -e $R/etc/adv2/trial ] || die "/etc/adv2 不是本工具建的，没有动它"; rm -rf $R/etc/adv2; }
 [ -x $R/etc/adv/ttl.sh ] || cp "$N/ttl.sh" $R/etc/adv/ttl.sh
+install_imei
 touch "$N/trial"
 mv "$N" $R/etc/adv2 || die "移动失败"
 sh $R/etc/adv2/start.sh
@@ -106,6 +121,7 @@ fi
 [ -x $A/ttl.sh ] || cp "$N/ttl.sh" $A/ttl.sh
 mkdir -p $A/www
 mv "$N/advd.pl" $A/advd.pl && mv "$N/start.sh" $A/start.sh && mv "$N/www/index.html" $A/www/index.html || die "替换失败，请运行 rollback"
+install_imei
 rm -rf "$N"
 stop_port 2333
 [ -e $R/etc/adv2/trial ] && { stop_port 2334; rm -rf $R/etc/adv2; }

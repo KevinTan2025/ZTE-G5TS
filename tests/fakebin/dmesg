@@ -1,2 +1,7 @@
 #!/bin/sh
-echo "[0.000000] test kernel"
+# 温度行的写法抄自真机
+u=$(sed 's/[. ].*//' /proc/uptime 2>/dev/null || echo 100)
+echo "[    0.000000] test kernel"
+echo "[ $((u > 10 ? u - 10 : 0)).161689] t_cpu     temperature is 55."
+echo "[ $u.161689] t_cpu     temperature is 56."
+echo "[ $u.163193] temperature lower than DDR_TEMP_THR"

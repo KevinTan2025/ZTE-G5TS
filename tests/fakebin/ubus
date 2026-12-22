@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
-"""测试用的假 ubus。报文形状取自公开项目里的 G5TS 样本，状态存在 $FAKE_STATE。
-它只用来检查后台自己的逻辑，不能证明真机支持这些接口。"""
+#!/usr/bin/env -S python3 -IS
+"""测试用的假 ubus，状态存在 $FAKE_STATE。
+有哪些方法、收哪些参数，按这台 G5TS 的 `ubus -v list`；返回的样子和会拒绝的写法，按 2026-12-22 真机上看到的。
+它只用来检查后台自己的逻辑，不能证明真机真的会照做。"""
 import fcntl, json, os, sys, time
 
 F = os.environ["FAKE_STATE"]
@@ -12,22 +13,24 @@ DEFAULT = {
                 "network_provider_fullname": "示例运营商", "rmcc": 502, "rmnc": 19, "lte_pci": 0, "wan_active_channel": 0, "nr5g_pci": 630,
                 "nr5g_action_channel": 634080, "nr5g_action_band": "n78", "nr5g_bandwidth": "100", "nr5g_cell_id": 4660001,
                 "nr5g_rsrp": -87, "nr5g_rsrq": -11, "nr5g_snr": "18.5", "lteca": "", "nrca": "", "lte_band": "1,3,5,7,8,20,28,38,40",
-                "lte_band_lock": "0xa0080800d5", "nr5g_sa_band_lock": "28,78", "nr5g_nsa_band_lock": "28,78", "lock_lte_cell": "",
-                "lock_nr_cell": "", "nr_neighbor_cell": "630,634080;112,634080;", "lte_neighbor_cell": "301,1300;"},
-    "wwan": {"cid": 1, "connect_mode": 1, "enable": 0, "roam_enable": 0, "connect_status": "ipv4_ipv6_connected", "ipv4_dev_name": "wan1",
+                "lte_band_lock": "0xa0080800d5", "nr5g_sa_band_lock": "28,78", "nr5g_nsa_band_lock": "", "lock_lte_cell": "0,0",
+                "lock_nr_cell": "0,0,0", "nr_neighbor_cell": "630,634080;112,634080;", "lte_neighbor_cell": "301,1300;"},
+    "wwan": {"cid": 1, "connect_mode": 1, "enable": 1, "roam_enable": 0, "connect_status": "ipv4_ipv6_connected", "ipv4_dev_name": "wan1",
              "ipv4_address": "10.0.0.2", "ipv4_gateway": "10.0.0.1", "ipv4_dns_prefer": "10.0.0.53", "ipv6_address": "2001:db8::2"},
     "limit": {"cid": 1, "enable": 0, "type": 2, "value": "0", "ratio": 0, "overflow": 0}, "clearday": {"cid": 1, "enable": 1, "clearday": 1},
     "month": {"cid": 1, "month_time": 534070, "month_tx_bytes": 1449855266, "month_rx_bytes": 200924105000},
-    "apn_mode": 0, "apn": [], "led": {"switch": "1", "offtime": "15"},
+    "apn_mode": 0, "apn": [], "night": {"switch": "0", "starttime": "22:00", "endtime": "7:00", "is_nightmode": "0"},
+    "scan": ["manual_selecting", ""], "reg": "", "host": "<img src=x onerror=alert(1)>",
     "sms": [{"id": 3, "number": "+60120000000", "content": "4F60597DFF0C6D4B8BD5", "date": "26,12,22,13,05,09,+32", "tag": "1"},
             {"id": 2, "number": "0032003200310031", "content": "00480065006C006C006F", "date": "26,12,21,09,00,00,+32", "tag": "0"},
             {"id": 1, "number": "Info", "content": "qk3vZ0m1Yb7Jw5x9P0aRrA8sT2uVwXyZ==", "date": "26,12,20,09,00,00,+32", "tag": "0"}],
-    "wlan": {"wifi_onoff": "1", "main2g_ssid": "TestNet", "main5g_ssid": "TestNet-5G", "radio2_disabled": "0", "radio5_disabled": "0"},
+    "wlan": {"wifi_onoff": "1", "lbd_enable": "1", "main2g_ssid": "TestNet", "main5g_ssid": "TestNet-5G", "radio2": "radio2", "radio5": "radio5"},
+    "wireless": {"main_2g": {"disabled": "0", "key": "wifi-secret"}, "main_5g": {"disabled": "0", "key": "wifi-secret"}, "zte_mbb": {"wifi_onoff": "1", "lbd": "1"}},
     "calls": [],
 }
 if os.environ.get("FAKE_MODE", "").startswith("roam"):    # 外地卡漫游驻 4G：漫游开关关着，没有数据
-    DEFAULT["netinfo"].update(network_type="LTE", simcard_roam="Roaming", lte_pci=301, wan_active_channel=1300, lte_rsrp=-96, lte_rsrq=-11, lte_snr="9.5", nr5g_pci=0, nr5g_action_channel=0, nr5g_rsrp=0, nr5g_rsrq=0, nr5g_snr="0")
-    DEFAULT["wwan"].update(connect_status="disconnected", ipv4_address="", ipv6_address="", roam_enable=1 if os.environ["FAKE_MODE"] == "roam_on" else 0)
+    DEFAULT["netinfo"].update(network_type="LTE", simcard_roam="International", lte_pci=301, wan_active_channel=1300, lte_rsrp=-96, lte_rsrq=-11, lte_snr="9.5", nr5g_pci=0, nr5g_action_channel=0, nr5g_rsrp=0, nr5g_rsrq=0, nr5g_snr="0")
+    DEFAULT["wwan"].update(enable=0, connect_status="disconnected", roam_enable=1 if os.environ["FAKE_MODE"] == "roam_on" else 0)
 if os.environ.get("FAKE_MODE") == "roam_zero":    # 2026-12-22 真机截图：驻着 B7，但 RSRP 是 0，没有载波聚合明细
     DEFAULT["netinfo"].update(lte_pci=186, wan_active_channel=2850, lte_rsrp=0, lte_rsrq=0, lte_snr="", lte_neighbor_cell="186,2850;24,2850;", nr_neighbor_cell="", lock_lte_cell="0,0", lock_nr_cell="0,0,0")
 if os.environ.get("FAKE_MODE") == "roam_sticky":
@@ -41,7 +44,8 @@ MODE = os.environ.get("FAKE_MODE", "")
 if MODE == "limited":    # 交接文档里记录的真机状态：有基站，没有注册上
     N.update(network_type="LIMITED_SERVICE_SA", lte_pci=0, wan_active_channel=0, nr5g_pci=0, nr5g_action_channel=0, nr5g_cell_id=0, nr5g_rsrp=0, nr5g_rsrq=0,
              nr5g_snr="0", network_provider_fullname="", signalbar="0", lte_neighbor_cell="", nr_neighbor_cell="630,634080;")
-    S["wwan"].update(connect_status="disconnected", ipv4_address="", ipv6_address="")
+    S["wwan"].update(connect_status="disconnected")
+DOWN = {"ipv4_dev_name": "null", "ipv4_address": "0", "ipv4_gateway": "0", "ipv4_dns_prefer": "0", "ipv4_dns_standby": "0", "ipv6_address": "0"}    # 真机断开时就是这些值
 
 def need(a, *keys):
     if any(k not in a for k in keys):
@@ -56,34 +60,58 @@ def save():
 
 def wlan_set(a):
     if "zte_mbb" in a: S["wlan"]["wifi_onoff"] = a["zte_mbb"]["wifi_onoff"]
-    for k, r in (("main_2g", "radio2_disabled"), ("main_5g", "radio5_disabled")):
-        if k in a: S["wlan"][r] = a[k]["disabled"]
+    for k in ("main_2g", "main_5g"):
+        if k in a: S["wireless"][k]["disabled"] = a[k]["disabled"]
 
 def gwl(a):
     need(a, "is_lte_band", "lte_band_mask")
     if a["is_lte_band"] == "1": N["lte_band_lock"] = hex(int(a["lte_band_mask"]))
 
 def sa(a):
-    if "nr5g_sa_band_lock" in a: N["nr5g_sa_band_lock"] = a["nr5g_sa_band_lock"]
-    elif a.get("nr5g_type") == "1": N["nr5g_nsa_band_lock"] = a["nr5g_band"]
-    else: fail(2, "Invalid argument")
+    need(a, "nr5g_sa_band_lock")
+    N["nr5g_sa_band_lock"] = a["nr5g_sa_band_lock"]
+
+def nrband(a):
+    need(a, "nr5g_type", "nr5g_band")
+    if a["nr5g_type"] == "1": N["nr5g_nsa_band_lock"] = a["nr5g_band"]
 
 def cell_nr(a):
     need(a, "lock_nr_pci", "lock_nr_earfcn", "lock_nr_cell_band")
-    N["lock_nr_cell"] = "" if a["lock_nr_pci"] == "0" and a["lock_nr_earfcn"] == "0" else ",".join((a["lock_nr_pci"], a["lock_nr_earfcn"], a["lock_nr_cell_band"]))
+    N["lock_nr_cell"] = "0,0,0" if a["lock_nr_pci"] == "0" and a["lock_nr_earfcn"] == "0" else ",".join((a["lock_nr_pci"], a["lock_nr_earfcn"], a["lock_nr_cell_band"]))
 
 def cell_lte(a):    # 公开资料说 G5TS 可能不接受：返回成功但不生效
     if MODE == "roam_sticky" and a["lock_lte_pci"] == "0": return    # 写 0 解不开，只能用路由器自己的重置
-    if MODE in ("lte_lock_works", "roam", "roam_sticky"): N["lock_lte_cell"] = "" if a["lock_lte_pci"] == "0" else a["lock_lte_pci"] + "," + a["lock_lte_earfcn"]
+    if MODE in ("lte_lock_works", "roam", "roam_sticky"): N["lock_lte_cell"] = "0,0" if a["lock_lte_pci"] == "0" else a["lock_lte_pci"] + "," + a["lock_lte_earfcn"]
 
 def reset(a):
-    N.update(lock_nr_cell="", lock_lte_cell="", lte_band_lock="0xa0080800d5", nr5g_sa_band_lock="28,78", nr5g_nsa_band_lock="28,78")
+    N.update(lock_nr_cell="0,0,0", lock_lte_cell="0,0", lte_band_lock="0xa0080800d5", nr5g_sa_band_lock="28,78", nr5g_nsa_band_lock="")
 
 def wwan(a):
-    for k in ("enable", "connect_mode", "roam_enable"):
-        if k in a: S["wwan"][k] = a[k]
-    up = S["wwan"]["connect_mode"] == 1 or S["wwan"]["enable"] == 1
-    S["wwan"]["connect_status"] = "ipv4_ipv6_connected" if up else "disconnected"
+    if a.get("connect_mode") == 0 and a.get("enable") == 0: fail(2, "Invalid argument")    # 真机就是这样拒绝的
+    W = S["wwan"]; W.update({k: a[k] for k in ("enable", "connect_mode", "roam_enable") if k in a})
+    if "enable" in a:    # enable=1 时漫游开关挡不住；auto_sticky 模拟自动拨号自己连回来
+        W["connect_status"] = "ipv4_ipv6_connected" if a["enable"] or MODE == "auto_sticky" and W["connect_mode"] else "disconnected"
+    elif a.get("connect_mode") == 0 and not W["enable"]: W["connect_status"] = "disconnected"
+    elif a.get("connect_mode") == 1 and (N["simcard_roam"] == "Home" or W["roam_enable"]): W["connect_status"] = "ipv4_ipv6_connected"
+
+def wwan_get(a):
+    return S["wwan"] if S["wwan"]["connect_status"] != "disconnected" else {**S["wwan"], **DOWN}
+
+def scan(a): S["scan"] = ["manual_search_done", '2,"Demo",50219,12;1,"Other","50212",7;']
+def scan_nbr(a): N["lte_neighbor_cell"] = "301,1300;24,2850;"
+
+def register(a):
+    ok = MODE != "reg_fail"
+    S["reg"] = "manual_success" if ok else "manual_fail"
+    if ok: N.update(rmcc=int(a["m_mcc_mnc"][:3]), rmnc=int(a["m_mcc_mnc"][3:]), net_select_mode="manual_select")
+
+def netselect(a): N.update(net_select=a["net_select"], net_select_mode="")
+
+def uci_get(a):
+    if a["config"] == "wireless":
+        v = S["wireless"].get(a["section"], {}).get(a.get("option", ""))
+        return {"value": v} if v is not None else fail(4, "Not found")
+    return {"values": {"wa_inner_version": "CDGI_MY_G5TSV1.0.0B05"} if a["config"] == "zwrt_common_info" else {}}
 
 def apn_add(a):
     S["apn"].append({**a, "profileId": "manu%d" % (len(S["apn"]) + 1), "isEnable": False})
@@ -99,35 +127,50 @@ def sms_send(a):
     need(a, "number", "message_body", "encode_type", "sms_time", "id")
     S["sms"].insert(0, {"id": 100 + len(S["sms"]), "number": a["number"], "content": a["message_body"], "date": a["sms_time"].replace(";", ","), "tag": "2"})
 
+def get_imei(a):
+    try:
+        with open(F + ".imei") as f:
+            return {"imei": f.read().strip()}
+    except OSError:
+        return {"imei": "004999010640000"}
+
 WEB = ("source_module", "cid")
 M = {
     (NW, "nwinfo_get_netinfo"): ((), lambda a: N),
-    (NW, "nwinfo_set_netselect"): (("net_select", "net_select_mode"), lambda a: N.update(a)),
+    (NW, "nwinfo_set_netselect"): (("net_select",), netselect),
     (NW, "nwinfo_set_gwl_bandlock"): (("is_gw_band", "gw_band_mask", "is_lte_band", "lte_band_mask"), gwl),
-    (NW, "nwinfo_set_sa_bandlock"): (("nr5g_sa_band_lock", "nr5g_band", "nr5g_type"), sa),
+    (NW, "nwinfo_set_sa_bandlock"): (("nr5g_sa_band_lock",), sa),    # 参数表取自这台 G5TS 的 ubus -v list
+    (NW, "nwinfo_set_nrbandlock"): (("nr5g_type", "nr5g_band"), nrband),
     (NW, "nwinfo_lock_nr_cell"): (("lock_nr_pci", "lock_nr_earfcn", "lock_nr_cell_band"), cell_nr),
     (NW, "nwinfo_lock_lte_cell"): (("lock_lte_pci", "lock_lte_earfcn"), cell_lte),
     (NW, "nwinfo_reset_band_cell_setting"): ((), reset),
-    (NW, "nwinfo_manual_scan"): ((), lambda a: None),
-    (NW, "nwinfo_m_netselect_status"): ((), lambda a: {"m_netselect_status": "done"}),
-    (NW, "nwinfo_m_netselect_contents"): ((), lambda a: {"m_netselect_contents": '2,"Demo",50219,12;1,"Other","50212",7;'}),
-    (DA, "get_wwaniface"): (WEB, lambda a: S["wwan"]),
+    (NW, "nwinfo_scan_nbr"): ((), scan_nbr),
+    (NW, "nwinfo_get_lte_nbr_contents"): ((), lambda a: {"lte_nbr_contents": ""}),
+    (NW, "nwinfo_get_nr5g_nbr_contents"): ((), lambda a: {"nr5g_nbr_contents": ""}),
+    (NW, "nwinfo_manual_scan"): ((), scan),
+    (NW, "nwinfo_manual_register"): (("m_mcc_mnc", "m_rat"), register),
+    (NW, "nwinfo_m_netselect_status"): ((), lambda a: {"m_netselect_status": S["scan"][0]}),
+    (NW, "nwinfo_m_netselect_contents"): ((), lambda a: {"m_netselect_contents": S["scan"][1]}),
+    (NW, "nwinfo_m_netselect_result"): ((), lambda a: {"m_netselect_result": S["reg"]}),
+    (DA, "get_wwaniface"): (WEB, wwan_get),
     (DA, "set_wwaniface"): (WEB + ("enable", "connect_mode", "roam_enable"), wwan),
     (DA, "get_wwandst"): (WEB + ("type",), lambda a: S["month"] if a["type"] == 2 else {"real_rx_speed": int(9e6 + 4e6 * (time.time() % 7) / 7), "real_tx_speed": int(1e6 + 5e5 * (time.time() % 5) / 5)}),
     (DA, "get_wwandst_monthlimit"): (WEB, lambda a: S["limit"]),
     (DA, "set_wwandst_monthlimit"): (WEB + ("enable", "type", "value", "ratio"), lambda a: S["limit"].update({k: v for k, v in a.items() if k != "source_module"})),
     (DA, "get_wwandst_clearday"): (WEB, lambda a: S["clearday"]),
     (DA, "set_wwandst_clearday"): (WEB + ("enable", "clearday"), lambda a: S["clearday"].update({k: v for k, v in a.items() if k != "source_module"})),
+    ("zwrt_zte_mdm.api", "get_imei"): ((), get_imei),
     ("zwrt_zte_mdm.api", "get_sim_info"): ((), lambda a: {"sim_states": "sim ready", "pin_status": "0", "mdm_mcc": "502", "mdm_mnc": "19", "sim_iccid": "89600000000000000000"}),
     (RT, "router_get_status"): ((), lambda a: {"current_wan_status": "ipv4_ipv6_connected", "opms_wan_mode": "PPP"}),
-    (RT, "router_lan_access_list"): ((), lambda a: {"lan_access_list_info": [{"ip_address": "192.168.0.2", "mac_address": "AA:BB:CC:DD:EE:FF", "hostname": "<img src=x onerror=alert(1)>", "interface_type": "Ethernet", "duration_time": 13745}]}),
+    (RT, "router_lan_access_list"): ((), lambda a: {"lan_access_list_info": [{"ip_address": "192.168.0.2", "mac_address": "AA:BB:CC:DD:EE:FF", "hostname": S["host"], "interface_type": "Ethernet", "duration_time": 13745}]}),
     (RT, "router_wireless_access_list"): (("start_id", "end_id"), lambda a: {"wireless_access_list_info": [{"ip_address": "192.168.0.3", "mac_address": "11:22:33:44:55:66", "hostname": "phone", "interface_type": "5G", "duration_time": 300}]}),
     (RT, "router_offline_list"): (("start_id", "end_id"), lambda a: {"offline_list_info": ""}),
+    (RT, "router_modify_lan_hostname"): (("mac", "hostname"), lambda a: S.update(host=a["hostname"])),
     ("zwrt_wlan", "report"): ((), lambda a: S["wlan"]),
     ("zwrt_wlan", "set"): (("zte_mbb", "main_2g", "main_5g", "source_module"), wlan_set),
-    ("zwrt_bsp.thermal", "get_cpu_temp"): ((), lambda a: {"cpuss_temp": 56}),
-    ("zwrt_led", "get_ODU_switch_state"): ((), lambda a: S["led"]),
-    ("zwrt_led", "set_ODU_switch_state"): (("switch", "offtime"), lambda a: S["led"].update(a)),
+    ("zwrt_bsp.thermal", "get_policy"): ((), lambda a: {"current_policy": "1"}),
+    ("zwrt_led", "get_nightmode_state"): ((), lambda a: S["night"]),
+    ("zwrt_led", "set_nightmode_state"): (("switch", "starttime", "endtime"), lambda a: S["night"].update(a)),
     (AP, "get_apn_mode"): ((), lambda a: {"apn_mode": S["apn_mode"]}),
     (AP, "set_apn_mode"): (("apn_mode",), lambda a: S.update(apn_mode=a["apn_mode"])),
     (AP, "getManuApnList"): ((), lambda a: {"apnListArray": S["apn"] or ""}),
@@ -136,12 +179,12 @@ M = {
     (AP, "enable_manu_apn_id"): (("profileId",), apn_use),
     (AP, "delete_manu_apn"): (("profileId",), lambda a: S.update(apn=[x for x in S["apn"] if x["profileId"] != a["profileId"]])),
     (SM, "zte_libwms_get_sms_data"): (("page", "data_per_page", "mem_store", "tags", "order_by"), lambda a: {"messages": S["sms"] if a["mem_store"] == 1 else []}),
-    (SM, "zwrt_wms_get_wms_capacity"): ((), lambda a: {"sms_nv_total": 100, "sms_nv_rev_total": 3}),
+    (SM, "zwrt_wms_get_wms_capacity"): ((), lambda a: {"sms_nv_total": 100, "sms_nv_rev_total": 3, "sms_dev_unread_num": sum(m["tag"] == "1" for m in S["sms"])}),
     (SM, "zwrt_wms_get_cmd_status"): (("sms_cmd",), lambda a: {"sms_cmd": a["sms_cmd"], "sms_cmd_status_result": 3}),
     (SM, "zte_libwms_send_sms"): (("number", "sms_time", "message_body", "id", "encode_type"), sms_send),
     (SM, "zwrt_wms_delete_sms"): (("id",), sms_del),
     (SM, "zwrt_wms_modify_tag"): (("id", "tag"), sms_tag),
-    ("uci", "get"): (("config", "section"), lambda a: {"values": {"wa_inner_version": "CDGI_MY_G5TSV1.0.0B05"} if a["config"] == "zwrt_common_info" else {}}),
+    ("uci", "get"): (("config", "section", "option"), uci_get),
     ("zwrt_mc.device.manager", "device_reboot"): (("moduleName",), lambda a: None),
 }
 argv = sys.argv[1:]

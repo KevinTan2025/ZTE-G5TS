@@ -11,6 +11,7 @@
 报告里不含 IMEI、ICCID、IMSI、电话号码、短信内容、MAC 和 IP，写到当前目录的 reports/。
 """
 import argparse, json, os, pathlib, re, sys, time
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from panel import HOST, Panel, ask_password
@@ -21,9 +22,10 @@ OK, SAME, NO, BAD, SKIP = "通过", "同值写回通过", "固件没有", "失�
 SAFE = set("""net_select net_select_mode network_type signalbar simcard_roam lte_band lte_band_lock nr5g_sa_band_lock nr5g_nsa_band_lock lock_lte_cell
 lock_nr_cell lte_neighbor_cell nr_neighbor_cell lte_rsrp lte_rsrq lte_snr nr5g_rsrp nr5g_rsrq nr5g_snr nr5g_action_band nr5g_action_channel nr5g_bandwidth
 wan_active_channel wan_active_band bandwidth lteca nrca ltecasig rmcc rmnc connect_mode enable roam_enable connect_status ipv4_dev_name clearday type value ratio
-overflow sim_states pin_status modem_main_state mdm_mcc mdm_mnc apn_mode pdpType pppAuthMode isEnable tag switch offtime starttime endtime wifi_onoff radio2_disabled
-radio5_disabled cpuss_temp cpu_temp wa_inner_version sms_cmd_status_result m_netselect_status interface_type month_time real_time
-sms_nv_total sms_sim_total sms_nv_rev_total default_lte_ext_band_lock default_nr5g_sa_band_lock default_nr5g_nsa_band_lock current_wan_status opms_wan_mode""".split())
+overflow sim_states pin_status modem_main_state mdm_mcc mdm_mnc apn_mode pdpType pppAuthMode isEnable tag switch offtime starttime endtime wifi_onoff
+cpuss_temp cpu_temp wa_inner_version sms_cmd_status_result m_netselect_status interface_type month_time real_time
+sms_nv_total sms_sim_total sms_nv_rev_total default_lte_ext_band_lock default_nr5g_sa_band_lock default_nr5g_nsa_band_lock current_wan_status opms_wan_mode
+lte_nbr_contents nr5g_nbr_contents m_netselect_result lbd_enable is_nightmode""".split())
 
 
 def shape(v, key=""):
@@ -47,7 +49,7 @@ def bands(mask):
 
 
 def cells(s):
-    return [tuple(map(int, m)) for m in re.findall(r"(?:^|;)\s*(\d+),(\d+)", s or "") if m[1] != "0"]
+    return [tuple(map(int, m)) for m in re.findall(r"(?:^|;)\s*(\d+),(\d+)", s or "") if m[1] != "0" and int(m[0]) <= 1007]    # 刚注册时会报 65535,65535
 
 
 class Fail(Exception):
@@ -160,8 +162,11 @@ def main():
     if a.sim and now_roam != "0":
         p.api("logout")
         sys.exit("数据漫游开关" + ("是开着的" if now_roam == "1" else "读不到") + "，没有做任何测试。请先在原厂后台关掉数据漫游。")
+    # 真机实测：漫游开关关着也照样能用漫游流量，所以还要看数据本身有没有连着
+    abroad = lambda: bool(re.match("international|roaming", str(net().get("simcard_roam") or ""), re.I))
+    up = lambda: bool(re.search(r"(^|_)connected", R.read("wwan").get("connect_status", "")))
     if a.sim:
-        print("数据漫游是关的，测试过程中不会改它。")
+        print("数据漫游是关的，测试过程中不会改它。" + ("注意：现在正在用国际漫游流量。" if abroad() and up() else ""))
 
     # ---------------------------------------------------------------- 只读
     G = "后台"
@@ -185,6 +190,11 @@ def main():
         R.shapes["sys"] = {"cpu": len(s["cpu"]), "temp": [t[0] for t in s["temp"]], "net": [n[0] for n in s["net"]], "disk": [d[0] for d in s["disk"]], "kernel": s["kernel"]}
         return "读不到：" + "、".join(missing) if missing else ""
     R.test(G, "处理器、内存、温度", sysinfo)
+    def procs():
+        r = R.call("procs")
+        mb = lambda k: f"{r[k] / 1024:.0f} MB"
+        return f"共 {mb('MemTotal')}，还能用 {mb('MemAvailable')}。程序自己占 {mb('anon')}，最多的是 " + "、".join(f"{t[0]} {t[2] / 1024:.1f} MB" for t in r["top"][:5]) + (f"。有 {len(r['wait'])} 个进程在等硬件" if r["wait"] else "")
+    R.test(G, "内存用在哪", procs)
     for act, name in (("ttl", "读取 TTL"), ("tasks", "读取定时任务"), ("boot", "读取自启脚本")):
         R.test(G, name, lambda act=act: R.call(act) and None)
     R.test(G, "系统日志", lambda: "" if R.call("log", which="system")["text"].strip() else (_ for _ in ()).throw(Fail("日志是空的")))
@@ -201,15 +211,16 @@ def main():
         if code != 200 or len(body) != n:
             raise Fail(f"下载不完整：{len(body)} 字节")
         d = n * 8e-6 / (time.time() - t); t = time.time()
-        code, body = p.raw("/up", b"\0" * n, {"X-Token": p.token}, 90)
-        if code != 200 or json.loads(body).get("bytes") != n:
+        with ThreadPoolExecutor(4) as pool:    # 和网页一样分 4 条连接，单条会先被路由器的一个核心卡住
+            got = list(pool.map(lambda _: p.raw("/up", b"\0" * (n // 4), {"X-Token": p.token}, 90), range(4)))
+        if any(code != 200 or json.loads(body).get("bytes") != n // 4 for code, body in got):
             raise Fail("上传不完整")
         return f"下载 {d:.0f} Mbps，上传 {n * 8e-6 / (time.time() - t):.0f} Mbps"
     R.test(G, "内网测速", speed)
 
     NAMES = {"netinfo": "网络和信号", "nbr_lte": "4G 邻区列表", "nbr_nr": "5G 邻区列表", "scan_status": "搜网状态", "scan_list": "搜网结果", "reg_result": "注册结果", "wwan": "移动数据",
-             "st_month": "本月流量", "st_live": "实时速率", "limit": "流量上限", "clearday": "清零日", "sim": "SIM 状态", "router": "路由器状态", "users": "设备数量", "lan_list": "有线设备",
-             "wifi_list": "无线设备", "offline_list": "离线设备", "wlan": "WiFi 状态", "thermal": "温度", "thermal_pol": "温控策略", "led": "指示灯", "led_night": "夜间熄灯",
+             "st_month": "本月流量", "st_live": "实时速率", "limit": "流量上限", "clearday": "清零日", "sim": "SIM 状态", "imei": "IMEI（只核对格式，不写进报告）", "router": "路由器状态", "users": "设备数量", "lan_list": "有线设备",
+             "wifi_list": "无线设备", "offline_list": "离线设备", "wlan": "WiFi 状态", "wifi_2g": "2.4G 开关", "wifi_5g": "5G 开关", "thermal": "温度", "thermal_pol": "温控策略", "led": "指示灯", "led_night": "夜间熄灯",
              "apn_mode": "APN 模式", "apn_manu": "手动 APN", "apn_auto": "自动 APN", "sms_list": "短信列表", "sms_cap": "短信容量", "version": "固件版本", "band_default": "默认频段"}
     def reader(name):
         R.need(name)
@@ -219,9 +230,18 @@ def main():
         return ("返回是空的" if not d else "") + (f"（固件没有声明参数 {'、'.join(odd)}）" if odd else "")
     for name, label in NAMES.items():
         R.test("读取", label, lambda name=name: reader(name))
-    def sms_plain():
+    def imei_helper():
+        r = R.call("imei_info")
+        if not (r.get("script") and r.get("probe")):
+            raise Skip("没有安装 /etc/zimei 的 IMEI 写入脚本")
+        for k in ("current", "target"):
+            if r.get(k) and not re.fullmatch(r"\d{15}", str(r[k])):
+                raise Fail(f"{k} 不是 15 位数字")
+        return "写入脚本已安装，目标值格式正常"
+    R.test("读取", "自定义 IMEI 写入脚本", imei_helper)
+    def sms_plain(tags=None):    # tag：0 已读，1 未读，2 已发送，3 发送失败，4 草稿
         R.need("sms_list")
-        m = (R.call("sms_list", mem_store=1).get("data") or {}).get("messages") or []
+        m = [x for x in (R.call("sms_list", mem_store=1).get("data") or {}).get("messages") or [] if not tags or str(x.get("tag")) in tags]
         if not m:
             raise Skip("路由器里没有短信")
         hexed = sum(bool(re.fullmatch(r"(?:[0-9A-Fa-f]{4})+", str(x.get("content", "")))) for x in m)
@@ -285,6 +305,15 @@ def main():
             put = lambda v: R.call("led_set", switch=v, offtime=off)
             return R.change(lambda: put(1 - on), lambda: int(R.read("led")["switch"]) == 1 - on, lambda: put(on), lambda: int(R.read("led")["switch"]) == on)
         R.test(G, "指示灯", led)
+        def night():
+            R.need("led_night", "led_night_set")
+            old = R.read("led_night")
+            if "switch" not in old:
+                raise Skip("读不到夜间熄灯的设置")
+            on = int(old["switch"])
+            put = lambda v: R.call("led_night_set", switch=v, **({"starttime": old.get("starttime") or "22:00", "endtime": old.get("endtime") or "7:00"} if v else {}))
+            return R.change(lambda: put(1 - on), lambda: int(R.read("led_night")["switch"]) == 1 - on, lambda: put(on), lambda: int(R.read("led_night")["switch"]) == on)
+        R.test(G, "夜间熄灯", night)
         def apn():
             R.need("apn_add", "apn_manu", "apn_del")
             mine = lambda: [x for x in (R.read("apn_manu").get("apnListArray") or []) if x.get("profilename") == "adv2test"]
@@ -304,8 +333,6 @@ def main():
         R.test(G, "自启脚本（只写入，不执行）", boot)
         def term():
             r = p.api("term", cmd="id -u; cd /tmp", cwd="/")
-            if "弱口令" in r.get("error", ""):
-                raise Skip("后台还在用默认口令，终端按设计拒绝执行")
             if not r.get("ok") or r["out"].strip() != "0" or r["cwd"] != "/tmp":
                 raise Fail(str(r.get("error") or r))
         R.test(G, "Root 终端", term)
@@ -388,9 +415,10 @@ def main():
         R.test(G, "注册网络并读到信号", signal)
         def inbox():
             R.need("sms_list")
-            if not R.until(lambda: (R.call("sms_list", mem_store=1).get("data") or {}).get("messages"), 60):
+            got = lambda: any(str(x.get("tag")) in "01" for x in (R.call("sms_list", mem_store=1).get("data") or {}).get("messages") or [])    # 自己发出去的不算
+            if not R.until(got, 60):
                 raise Skip("1 分钟内没有收到短信。请用另一部手机给这张卡发一条，再运行一次")
-            return sms_plain()
+            return sms_plain("01")
         R.test(G, "收短信并能解码", inbox)
         for rat, label in (("lte", "锁 4G 小区"), ("nr", "锁 5G 小区")):
             R.test(G, label, lambda rat=rat: lock(rat))
@@ -423,34 +451,40 @@ def main():
         R.test(G, "锁 5G 小区", lambda: lock("nr"))
         R.test(G, "锁 4G 小区", lambda: lock("lte"))
         def data():
-            R.need("wwan", "wwan_set")
-            old = R.read("wwan")
-            if registered() and str(net().get("simcard_roam") or "Home").lower() not in ("home", "0"):
-                raise Skip("正在漫游，不碰数据开关")
-            up = lambda: bool(re.search(r"(^|_)connected", R.read("wwan").get("connect_status", "")))
-            was = up()
-            cm = int(old.get("connect_mode") or 0); en = int(old.get("enable") or 0)
-            R.change(lambda: R.call("wwan_set", connect_mode=0, enable=0), lambda: not up() and int(R.read("wwan")["connect_mode"]) == 0,
-                     lambda: R.call("wwan_set", connect_mode=cm, enable=en if not was else max(en, 0)), lambda: int(R.read("wwan")["connect_mode"]) == cm and up() == was, 40)
-            return "断开、重连都正常" if was else "设置能写入并恢复；本来就没有连上，不能确认重连"
+            R.need("wwan", "data_set", "data_conf")
+            if abroad():
+                raise Skip("正在国际漫游，不碰数据开关")
+            if not up():
+                raise Skip("数据本来就没有连上，不去打开它")
+            mode0 = int(R.read("wwan").get("connect_mode") or 0)
+            R.change(lambda: R.call("data_off"), lambda: not up(), lambda: R.call("data_on", timeout=90), up, 40)
+            if int(R.read("wwan").get("connect_mode") or 0) != mode0:
+                raise Fail("数据已恢复，但拨号方式和测试前不一样")
+            R.call("data_redial", timeout=90)
+            return "断开、重连、重新拨号都正常"
         R.test(G, "关闭再打开数据", data)
     if a.wifi:
         def wifi():
-            old = R.read("wlan")
-            if str(old.get("radio2_disabled")) != "0":
+            R.need("wifi_2g")
+            off = lambda: str(R.read("wifi_2g").get("value"))
+            if off() != "0":
                 raise Skip("2.4G 本来就是关的")
-            return R.change(lambda: R.call("wifi_set", target="2g", on=0), lambda: str(R.read("wlan").get("radio2_disabled")) == "1", lambda: R.call("wifi_set", target="2g", on=1), lambda: str(R.read("wlan").get("radio2_disabled")) == "0", 40)
+            return R.change(lambda: R.call("wifi_set", target="2g", on=0), lambda: off() == "1", lambda: R.call("wifi_set", target="2g", on=1), lambda: off() == "0", 40)
         R.test("断网测试", "开关 2.4G WiFi", wifi)
     if a.scan:
         def scan():
-            R.need("scan_start", "scan_list")
+            R.need("scan_start", "scan_status", "scan_list")
             R.call("scan_start")
-            got = lambda: len(re.findall(r"\d+,[^,;]*,\"?\d{5,6}", R.read("scan_list").get("m_netselect_contents", "")))
-            if not R.until(got, 200):
-                raise Fail("200 秒内没有结果")
-            n = got()
-            R.call("register_auto")
-            return f"找到 {n} 个"
+            st = lambda: str(R.read("scan_status").get("m_netselect_status") or "manual_selecting")
+            time.sleep(min(3, MAX_WAIT / 10))
+            try:
+                if not R.until(lambda: st() != "manual_selecting", 240):
+                    raise Fail("4 分钟内没有结果")
+                if "fail" in st():
+                    raise Fail("路由器报告搜索失败")
+                return f"找到 {len(re.findall(r'[0-9]+,[^,;]*,.?[0-9]{5,6}', R.read('scan_list').get('m_netselect_contents', '')))} 个"
+            finally:
+                R.call("register_auto", net_select=before["net_select"])
         R.test("断网测试", "搜索运营商", scan)
     if a.sms_to:
         def sms():

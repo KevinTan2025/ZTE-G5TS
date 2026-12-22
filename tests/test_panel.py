@@ -2,6 +2,7 @@
 """后台逻辑测试：BUSYBOX=/路径/busybox python3 tests/test_panel.py（另需 perl、node）
 不带参数时各组同时跑；带参数时等同 unittest，例如 T.test_ttl。"""
 import os, pathlib, re, subprocess, sys, time, unittest
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from env import ROOT, Panel
 
@@ -66,8 +67,9 @@ class T(unittest.TestCase):
     def test_caps(self):
         c = self.ok("caps")["calls"]
         self.assertEqual(c["netinfo"]["have"], 1)
-        self.assertEqual(c["nbr_scan"]["have"], 0)
+        self.assertEqual((c["nbr_scan"]["have"], c["led"]["have"], c["thermal"]["have"]), (1, 0, 0))
         self.assertEqual([k for k, v in c.items() if v["unknown_args"]], [])
+        self.assertEqual(self.ok("caps")["imei"], 1)
 
     def test_sys(self):
         s = self.ok("sys")
@@ -76,6 +78,13 @@ class T(unittest.TestCase):
         self.assertEqual(len(s["load"]), 3)
         self.assertTrue(all(len(n) == 3 for n in s["net"]))
         self.assertEqual(s["weak"], 0)
+        self.assertEqual(s["temp"], [["t_cpu", 56]])    # 没有温度节点，要从内核日志里读最后一行
+        self.assertTrue(all(0 < d[2] < d[1] for d in s["disk"]))
+
+    def test_procs(self):
+        r = self.ok("procs")
+        self.assertGreater(r["count"], 0); self.assertGreaterEqual(len(r["top"][0]), 4)
+        self.assertEqual(r["top"], sorted(r["top"], key=lambda t: -t[2])); self.assertGreater(r["MemTotal"], r["MemAvailable"])
 
     def test_batch_reads_only(self):
         r = self.ok("batch", names="netinfo,sim,reset_locks,nosuch,offline_list")
@@ -95,7 +104,7 @@ class T(unittest.TestCase):
         self.ok("cell_nr", lock_nr_pci="630", lock_nr_earfcn="634080", lock_nr_cell_band="78")
         self.assertEqual(self.ok("netinfo")["data"]["lock_nr_cell"], "630,634080,78")
         self.ok("cell_nr", lock_nr_pci="0", lock_nr_earfcn="0", lock_nr_cell_band="0")
-        self.assertEqual(self.ok("netinfo")["data"]["lock_nr_cell"], "")
+        self.assertEqual(self.ok("netinfo")["data"]["lock_nr_cell"], "0,0,0")
 
     def test_rejects_bad_args(self):
         for action, kw in [("band_lte", {"lte_band_mask": "0"}), ("band_lte", {"lte_band_mask": "0x5"}), ("band_lte", {}),
@@ -103,18 +112,31 @@ class T(unittest.TestCase):
                            ("set_mode", {"net_select": "Only_LTE\nx"}), ("set_mode", {"net_select": "Evil"}), ("sms_send", {"number": "$(id)"}),
                            ("apn_add", {"profilename": 'a"b', "wanapn": "x", "pdpType": "1"}), ("at", {"cmd": "ls"}), ("at", {"cmd": "AT\nAT"}),
                            ("ttl_set", {"ttl": "0"}), ("ttl_set", {"ttl": "256"}), ("ttl_set", {"ttl": "64;id"}), ("wifi_set", {"target": "x", "on": "1"}),
-                           ("nosuch", {}), ("log", {"which": "../x"})]:
+                           ("imei_set", {"imei": "123"}), ("imei_set", {"imei": "123456789012345"}),
+                           ("imei_set", {"imei": "004999010640000;id"}), ("nosuch", {}), ("log", {"which": "../x"})]:
             self.bad(action, **kw)
 
     def test_missing_method_is_reported(self):
-        self.assertEqual(self.bad("nbr_scan")["rc"], 3)
+        self.assertEqual(self.bad("led_set", switch="1", offtime="15")["rc"], 3)
 
     def test_data_switch(self):
-        self.ok("wwan_set", connect_mode="0", enable="0")
-        self.assertEqual(self.ok("wwan")["data"]["connect_status"], "disconnected")
-        self.ok("wwan_set", connect_mode="1", enable="1")
-        self.assertEqual(self.ok("wwan")["data"]["connect_status"], "ipv4_ipv6_connected")
-        self.assertEqual(self.p.state()["calls"][-2][2], {"source_module": "web", "cid": 1, "enable": 1, "connect_mode": 1})
+        W = lambda: self.ok("wwan")["data"]
+        sent = lambda: [c[2] for c in self.p.state()["calls"] if c[1] == "set_wwaniface"]
+        self.ok("data_off")
+        self.assertEqual((W()["connect_status"], W()["connect_mode"], sent()[-1]), ("disconnected", 1, {"source_module": "web", "cid": 1, "enable": 0}))
+        n = len(sent()); self.assertIn("是关的", self.bad("data_redial")["error"]); self.assertEqual(len(sent()), n)    # 重拨不能把关着的数据打开
+        self.ok("data_on"); self.assertEqual(W()["connect_status"], "ipv4_ipv6_connected")
+        self.ok("data_redial"); self.assertEqual([c.get("enable") for c in sent()[-2:]], [0, 1])
+        self.bad("data_set", enable="1"); self.bad("data_conf", connect_mode="1")
+        self.ok("data_conf", connect_mode="0", roam_enable="0"); self.ok("data_conf", connect_mode="1", roam_enable="0")
+        self.assertFalse([c for c in sent() if c.get("enable") == 0 and c.get("connect_mode") == 0], "真机会拒绝这种写法")
+
+    def test_operator(self):
+        self.assertEqual(self.ok("scan_status")["data"]["m_netselect_status"], "manual_selecting")
+        self.ok("scan_start"); self.assertNotEqual(self.ok("scan_status")["data"]["m_netselect_status"], "manual_selecting")
+        self.ok("register", m_mcc_mnc="50212", m_rat="7"); self.assertEqual(self.ok("reg_result")["data"]["m_netselect_result"], "manual_success")
+        self.bad("register_auto"); self.ok("register_auto", net_select="NETWORK_auto"); self.assertEqual(self.ok("netinfo")["data"]["net_select_mode"], "")
+        self.ok("register", m_mcc_mnc="50219", m_rat="12"); self.ok("register_auto", net_select="NETWORK_auto")
 
     def test_apn(self):
         self.ok("apn_add", profilename="测试", wanapn="my.apn", pdpType="3")
@@ -132,8 +154,11 @@ class T(unittest.TestCase):
 
     def test_wifi(self):
         self.ok("wifi_set", target="2g", on="0")
-        self.assertEqual(self.ok("wlan")["data"]["radio2_disabled"], "1")
-        self.ok("wifi_set", target="2g", on="1")
+        self.assertEqual([self.ok(k)["data"] for k in ("wifi_2g", "wifi_5g")], [{"value": "1"}, {"value": "0"}])
+        self.ok("wifi_set", target="2g", on="1"); self.assertEqual(self.ok("wifi_2g")["data"]["value"], "0")
+        self.ok("wifi_set", target="all", on="1")
+        self.assertEqual([c for c in self.p.state()["calls"] if c[1] == "set"][-1][2]["zte_mbb"], {"wifi_onoff": "1", "lbd": "1"})
+        self.assertEqual(self.p.api("wifi_2g", option="key")["data"], {"value": "0"}, "不能借这个接口读出 WiFi 密码")
 
     def test_ttl(self):
         r = self.ok("ttl_set", ttl="64")
@@ -144,7 +169,29 @@ class T(unittest.TestCase):
 
     def test_at_goes_through_v1(self):
         r = self.ok("at", cmd="AT+CSQ")
-        self.assertEqual(r["data"]["resp"], "AT+CSQ\r\nOK")
+        self.assertEqual(r["data"]["text"], "AT+CSQ\r\nOK")
+
+    def test_imei_set_and_retry(self):
+        old, new, other = "004999010640000", "490154203237518", "356938035643809"
+        i = self.ok("imei_info")
+        self.assertEqual((i["current"], i["target"], i["script"], i["probe"], i["log"]), (old, old, 1, 1, ""))
+        r = self.ok("imei_set", imei=new)
+        self.assertEqual((r["current"], r["target"]), (new, new))
+        self.assertIn("set via web: " + new, r["log"]); self.assertEqual((self.p.zimei / "imei").read_text(), new + "\n")
+        at = (self.p.tmp / "state.json.atprobe").read_text().splitlines()
+        self.assertEqual(at[-1], "AT+CGSN=" + new)
+        audit = self.ok("log", which="audit")["text"]
+        self.assertIn("imei_set", audit); self.assertNotIn(new, audit)
+        # modem 拒绝时不能改目标，也不能把别的状态算成功
+        (self.p.tmp / "state.json.imei_fail").write_text("1")
+        try:
+            bad = self.bad("imei_set", imei=other)
+            self.assertIn("modem 写入未确认", bad["error"])
+            self.assertEqual((self.p.zimei / "imei").read_text(), new + "\n")
+            self.assertEqual(self.ok("imei_info")["target"], new)
+        finally:
+            (self.p.tmp / "state.json.imei_fail").unlink()
+        self.ok("imei_set", imei=old)
 
     def test_terminal(self):
         r = self.ok("term", cmd="cd /usr; printf '%s\\n' 'a\"b\\c 中文'; false", cwd="/")
@@ -185,6 +232,13 @@ class T(unittest.TestCase):
         self.assertIn("系统日志", self.ok("log", which="system")["text"])
         self.assertIn("login", self.ok("log", which="audit")["text"])
 
+    def test_lock_refuses_channel_zero(self):
+        """真机见过：PCI 501、频点 0 会被固件收下，然后一直没有网络，自动解除也不管它"""
+        for a, k in (("cell_lte", dict(lock_lte_pci=501, lock_lte_earfcn=0)), ("cell_nr", dict(lock_nr_pci=501, lock_nr_earfcn=0, lock_nr_cell_band=78))):
+            r = self.p.api(a, guard=1, **k)
+            self.assertEqual(r["ok"], 0); self.assertIn("频点", r["error"])
+        self.ok("cell_lte", lock_lte_pci=0, lock_lte_earfcn=0)    # 解除仍然可以
+
     def test_speed(self):
         h = {"X-Token": self.p.token}
         code, body, _ = self.p.raw("/down?mb=3", data=b"", headers=h)
@@ -198,12 +252,12 @@ class T(unittest.TestCase):
 
 
 class Fresh(unittest.TestCase):
-    def test_weak_password_blocks_terminal_then_change(self):
+    def test_default_password_then_change(self):
         p = Panel(23392, password="admin\n").start()
         try:
             p.login("admin")
             self.assertEqual(p.api("sys")["weak"], 1)
-            self.assertEqual(p.api("term", cmd="id")["ok"], 0)
+            self.assertEqual(p.api("term", cmd="id -u")["ok"], 1)    # 用户决定：只在自己的局域网用，默认口令也能用终端
             self.assertEqual(p.api("passwd", old="x", new="longenough1")["ok"], 0)
             self.assertEqual(p.api("passwd", old="admin", new="short")["ok"], 0)
             self.assertEqual(p.api("passwd", old="admin", new="longenough1")["ok"], 1)
@@ -239,6 +293,54 @@ class Fresh(unittest.TestCase):
         finally:
             os.close(r)
             p.stop()
+
+    def test_roaming_needs_explicit_consent(self):
+        p = Panel(23411, mode="roam").start()    # 国际漫游，漫游开关关着
+        try:
+            p.login(); on = lambda: p.api("wwan")["data"]["enable"]
+            r = p.api("data_on"); self.assertEqual((r["ok"], r["roaming"], on()), (0, 1, 0))
+            self.assertEqual((p.api("task_run", act="data_on")["ok"], p.api("task_run", act="reconnect")["ok"], on()), (0, 0, 0))
+            self.assertEqual((p.api("data_conf", connect_mode="0", roam_enable="0")["ok"], p.api("data_conf", connect_mode="1", roam_enable="0")["ok"], p.api("wwan")["data"]["connect_status"]), (1, 0, "disconnected"))
+            self.assertEqual((p.api("data_on", roam_ok="1")["ok"], on()), (1, 1))
+            self.assertIn("漫游", p.api("task_run", act="reconnect")["error"])
+        finally:
+            p.stop()
+
+    def test_auto_dial_that_reconnects_by_itself(self):
+        p = Panel(23412, mode="auto_sticky").start()
+        try:
+            p.login(); W = lambda: p.api("wwan")["data"]
+            r = p.api("data_off"); self.assertEqual((r["ok"], r["manual"], W()["connect_status"], W()["connect_mode"]), (1, 1, "disconnected", 0))
+            self.assertEqual((p.api("data_on")["ok"], W()["connect_status"], W()["connect_mode"]), (1, "ipv4_ipv6_connected", 1))
+        finally:
+            p.stop()
+
+    def test_data_is_not_opened_without_network(self):
+        p = Panel(23413, mode="limited").start()
+        try:
+            p.login(); p.api("data_off"); r = p.api("data_on"); self.assertEqual((r["ok"], p.api("wwan")["data"]["enable"]), (0, 0)); self.assertNotIn("roaming", r)
+        finally:
+            p.stop()
+
+    def test_cell_lock_guard_runs_on_the_router(self):
+        def run(port, pci, during=None):
+            p = Panel(port, ADV_GUARD_SECS="13").start()
+            try:
+                p.login(); t = time.time()
+                self.assertEqual(p.api("guard")["state"], "")
+                self.assertEqual(p.api("cell_nr", lock_nr_pci=pci, lock_nr_earfcn="634080", lock_nr_cell_band="78", guard="1")["ok"], 1)
+                self.assertLess(time.time() - t, 3, "请求不能等看守进程"); self.assertEqual(p.api("guard")["state"], "run")
+                if during:
+                    during(p)
+                while p.api("guard")["state"] == "run" and time.time() - t < 25:
+                    time.sleep(0.5)
+                return p.api("guard")["state"], p.api("netinfo")["data"]["lock_nr_cell"]
+            finally:
+                p.stop()
+        free = lambda p: p.api("cell_nr", lock_nr_pci="0", lock_nr_earfcn="0", lock_nr_cell_band="0")
+        with ThreadPoolExecutor(3) as ex:
+            r = [x.result() for x in (ex.submit(run, 23414, "630"), ex.submit(run, 23415, "112"), ex.submit(run, 23416, "112", free))]
+        self.assertEqual(r, [("ok", "630,634080,78"), ("freed", "0,0,0"), ("gone", "0,0,0")])
 
     def test_trial_mode_replays_nothing(self):
         for trial in (True, False):
