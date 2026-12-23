@@ -201,3 +201,12 @@ tests/run.sh
 ## 📄 许可
 
 代码使用 [MIT 许可证](LICENSE)，© 2026 Kevin Tan。标题字体按它自己的 OFL 1.1 许可。
+
+## ⭐ Star 曲线
+
+<a href="https://www.star-history.com/?repos=kevintan2025%2Fzte-g5ts&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=kevintan2025/zte-g5ts&type=date&theme=dark&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=kevintan2025/zte-g5ts&type=date&legend=top-left" alt="Star 数量随时间变化的曲线" width="100%">
+  </picture>
+</a>

@@ -204,3 +204,12 @@ This is a personal project. It is not affiliated with or endorsed by ZTE. Rootin
 ## 📄 License
 
 The code is under the [MIT License](LICENSE), © 2026 Kevin Tan. The heading font keeps its own OFL 1.1 license.
+
+## ⭐ Star history
+
+<a href="https://www.star-history.com/?repos=kevintan2025%2Fzte-g5ts&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=kevintan2025/zte-g5ts&type=date&theme=dark&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=kevintan2025/zte-g5ts&type=date&legend=top-left" alt="Star history chart" width="100%">
+  </picture>
+</a>
