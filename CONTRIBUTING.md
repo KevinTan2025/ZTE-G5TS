@@ -15,7 +15,7 @@
 
 ## 提交
 
-- 第一行写清改了什么，前面加类型：`feat:`、`fix:`、`docs:`、`test:`、`ci:`、`refactor:`、`chore:`。
+- 用英文写。第一行写清改了什么，前面加类型：`feat:`、`fix:`、`docs:`、`test:`、`ci:`、`refactor:`、`chore:`。
 - 空一行，再写原因。
 - 不要提交口令、备份、`reports/`、IMEI、ICCID、IMSI、电话号码或短信内容。
 
@@ -72,7 +72,7 @@ tests/run.sh panel
 
 ## 版本和发布
 
-**合并到 `main` 不等于发布。** 平时的改动写在 `CHANGELOG.md` 最上面的“未发布”里，攒到值得用户更新时再发一版。
+**合并到 `main` 不等于发布。** 平时的改动写在 `CHANGELOG.md` 最上面的 `## [未发布]` 里，没有这一段就新建，攒到值得用户更新时再发一版。没有值得更新的东西就不发。
 
 | 改了什么 | 什么时候发 | 版本号 |
 |---|---|---|
@@ -89,7 +89,7 @@ tests/run.sh panel
 4. 打标签并推送，GitHub Actions 会先跑测试，再生成 Release、安装包和 SHA-256：
 
 ```bash
-git tag -a v2.4.0 -m "v2.4.0" && git push origin v2.4.0
+git tag -a v1.1.0 -m "v1.1.0" && git push origin v1.1.0
 ```
 
 发布过的标签不要移动。有问题就发新的修订号。

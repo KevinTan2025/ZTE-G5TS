@@ -20,7 +20,7 @@ my $SYSFS = $ENV{ADV_SYS} || '/sys';
 my $ZIMEI = $ENV{ADV_ZIMEI} || '/etc/zimei';  # 自定义 IMEI 的辅助脚本和目标值
 my $ZLOG  = $ENV{ADV_ZIMEI_LOG} || '/tmp/zimei.log';
 my $AT_SOCK = $ENV{ADV_AT_SOCK} || '/tmp/AT_SERVER_MSG';    # 固件的 atserver
-my $VERSION = '2.3.0';
+my $VERSION = '1.0.0';
 my $SESSION_TTL = 12 * 3600;
 my $MAX_BODY = 65536;
 mkdir $TMP, 0700 unless -d $TMP;

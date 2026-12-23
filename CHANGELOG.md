@@ -1,75 +1,35 @@
 # 更新记录
 
-格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0.0 之前的开发过程见提交记录。
 
-## [未发布]
+## [1.0.0] - 2026-12-23
 
-### 变更
-- `deploy.py` 和 `verify.py` 的输出、报告和帮助有中文和英文，跟随电脑的系统语言，也可以用 `G5TS_LANG=zh` 或 `en` 指定。
+> **要更新吗？** 这是第一个正式版，第一次安装请用它。
+>
+> **Should I update?** This is the first release. Use it for a new install.
 
-### 工程
-- 改动先攒在“未发布”，值得更新时才发版；Release 页面先写要不要更新，不再列工程改动。规则见 `CONTRIBUTING.md`。
-- 新增 `tests/check_text.py`：工具里有中文没走 `tr()`、没有英文或对照表多余时，测试会失败。
+### 能做什么
+- **看状态**：4G 和 5G 载波、信号、网速、流量、内存和温度，带曲线。
+- **管网络**：锁频段、锁小区（2 分钟连不上自动解除）、切换制式、搜索和注册运营商、APN、移动数据和漫游。
+- **短信**：收、发、删除，支持中文和长短信。
+- **高级功能**：Root 终端、AT 命令、固定 TTL、定时任务、自启脚本、自定义 IMEI。
+- 界面和命令行工具都有中文和英文。
 
-## [2.3.0] - 2026-12-23
+### 安装前要知道
+- 路由器要能取得临时 root，所需的 `rootctl.py` 不在这个仓库里。
+- 只在一台 G5TS（固件 `CDGI_MY_G5TSV1.0.0B05`）上用过。有些功能还没有在真机上验证，例如注册到选定的运营商和 QCI，每一项的状态见[功能对照表](https://github.com/KevinTan2025/ZTE-G5TS/blob/main/docs/FEATURES.md)。
+- 安装步骤见 [README](https://github.com/KevinTan2025/ZTE-G5TS/blob/main/README.zh-CN.md#-安装)。安装前会自动备份，新后台打不开时自动换回原来的文件。
 
-### 新增
-- **界面有中文和英文。** 第一次打开时跟随浏览器语言，之后用右上角或登录页的按钮切换，浏览器会记住。切换后留在原来的页，不用重新登录。
-- 路由器后端返回的错误提示也有英文。短信、设备名、WiFi 名和命令输出保持原样。
+### What it does
+- **Status**: 4G and 5G carriers, signal, speed, data usage, memory and temperature, with charts.
+- **Network**: band lock, cell lock (removed automatically if the router can't connect within 2 minutes), network mode, operator search and registration, APNs, mobile data and roaming.
+- **SMS**: send, receive and delete, including Chinese text and long messages.
+- **Advanced**: root terminal, AT commands, fixed TTL, scheduled tasks, startup script and custom IMEI.
+- The panel and the command-line tools are in English and Chinese.
 
-### 变更
-- 状态页的“设备”改叫“路由器”，免得和“设备”页混淆。
-- 手机上“退出”按钮只显示图标，给语言按钮让位。
-- 主 README 改成英文，中文版在 `README.zh-CN.md`。
+### Before you install
+- You need temporary root access to the router. The `rootctl.py` it takes is not in this repository.
+- It has only been used on one G5TS (firmware `CDGI_MY_G5TSV1.0.0B05`). Some features have not been verified on real hardware, such as registering on a chosen operator and QCI. See the [feature status](https://github.com/KevinTan2025/ZTE-G5TS/blob/main/docs/FEATURES.md) (in Chinese).
+- Follow the steps in the [README](https://github.com/KevinTan2025/ZTE-G5TS#-install). The installer backs up first and puts the previous files back if the new panel does not open.
 
-### 工程
-- 新增 `tests/i18n.js`：有中文没走 `tr()`、没有英文、变量对不上或对照表多余时，测试会失败。
-
-## [2.2.0] - 2026-12-23
-
-### 修复
-- **搜索运营商一直停在“正在搜索”。** 固件的 `nwinfo_scan_nbr`（扫描邻区）在这款芯片上什么都不做，却会留下一个重启才清掉的标志，之后固件自己的运营商搜索每次都直接返回。现在后台直接向模块发 `AT+COPS=?`，不用重启路由器。
-- 没有名字的运营商显示代码，不再是空白。
-
-### 变更
-- 搜索在路由器上单独运行，刷新或关掉网页也会做完，回到页面会接着显示进度和结果。
-- 移动数据开着时，搜索前自动断开，搜完恢复；本来关着的不会打开。
-- 搜索期间拒绝 AT 命令和改网络设置，避免互相打断。
-- “扫描邻区”改成“刷新邻区”，只读取，不断网。
-- 安装只要一条命令：`tools/deploy.py install`，直接装在 2333 端口，开机自启；打不开时自动换回安装前的文件。`trial`、`promote`、`rollback`、`remove` 去掉了。
-- AT 命令直接连固件的 atserver，不再借用别的后台的文件。
-- 可以装到还没有后台的路由器上，初始口令是 `admin`。
-
-### 工程
-- 加入 CI、发布流程、测试镜像、贡献指南和 Issue 模板。
-
-## [2.1.4] - 2026-12-23
-
-### 新增
-- 显示 QCI（5G 为 5QI）和运营商限速。
-- 内存低于 24 MB 或可写分区超过 85% 时，首页提醒。
-
-### 变更
-- 同时最多接受 8 条连接；日志超过 200 KB 清空重写。
-
-## [2.1.3] - 2026-12-23
-
-### 新增
-- 自定义 IMEI 页：15 位和 Luhn 校验，开机自动重放。
-- 锁小区后由路由器自己看守，2 分钟连不上就自动解除，关掉网页也有效。
-- 锁 5G NSA 频段、内存和进程明细、夜间熄灯。
-- 国际漫游时打开移动数据要再确认一次。
-
-## [2.0.0] - 2026-12-22
-
-### 新增
-- 按 G5TS 的 `ubus` 接口重新实现的后台：信号、锁频锁站、制式、APN、短信、流量、TTL、AT、终端、定时任务。
-- `tools/deploy.py`：安装前自动备份到电脑，安装、还原。
-- `tools/verify.py`：在真机上逐项验证，改过的设置都会恢复。
-
-[未发布]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.3.0...main
-[2.3.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.2.0...v2.3.0
-[2.2.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.4...v2.2.0
-[2.1.4]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.3...v2.1.4
-[2.1.3]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.0.0...v2.1.3
-[2.0.0]: https://github.com/KevinTan2025/ZTE-G5TS/releases/tag/v2.0.0
+[1.0.0]: https://github.com/KevinTan2025/ZTE-G5TS/releases/tag/v1.0.0
