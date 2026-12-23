@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """验证工具自己的测试：BUSYBOX=/路径/busybox python3 tests/test_verify.py"""
-import json, os, pathlib, subprocess, sys, unittest
+import json, os, pathlib, re, subprocess, sys, unittest
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from env import ROOT, Panel
 
-SECRET = ["89600000000000000000", "10.0.0.2", "192.168.0.", "2001:db8", "AA:BB:CC", "11:22:33", "60120000000", "4F60597D", "TestNet", "phone", "onerror", "4660001", "004999010640000"]
+SECRET = ["89600000000000000000", "10.0.0.2", "192.168.0.", "2001:db8", "AA:BB:CC", "11:22:33", "60120000000", "4F60597D", "TestNet", "demo-phone", "onerror", "4660001", "004999010640000"]
 
 
-def verify(port, mode="", *args):
+def verify(port, mode="", *args, lang="zh"):
     p = Panel(port, mode=mode, ADV_WAN_WAIT="4").start()
     try:
         p.login()
         old = {k: p.api(k)["data"] for k in ("netinfo", "clearday", "limit", "led_night", "wlan", "wifi_2g", "wwan")}
         r = subprocess.run([sys.executable, ROOT / "tools/verify.py", "--port", str(port), "--yes", "--out", p.tmp / "rep", *args], capture_output=True, text=True, timeout=110,
-                           env={**os.environ, "G5TS_HOST": "127.0.0.1", "ADV_PW": "test-Pass-123", "VERIFY_MAX_WAIT": "3"})
+                           env={**os.environ, "G5TS_HOST": "127.0.0.1", "ADV_PW": "test-Pass-123", "VERIFY_MAX_WAIT": "3", "G5TS_LANG": lang})
         rep = sorted((p.tmp / "rep").glob("*"))
         text = "".join(f.read_text() for f in rep)
         res = {x["name"]: x["result"] for x in json.loads(rep[0].read_text())["results"]} if rep else {}
@@ -29,12 +29,13 @@ def verify(port, mode="", *args):
 class V(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with ThreadPoolExecutor(9) as ex:
+        with ThreadPoolExecutor(11) as ex:
             f = [ex.submit(verify, 23401), ex.submit(verify, 23402, "", "--write", "--disrupt", "--wifi", "--scan", "--sms-to", "+60111111111"),
                  ex.submit(verify, 23403, "liar", "--write", "--disrupt"), ex.submit(verify, 23404, "limited", "--write", "--disrupt"),
                  ex.submit(verify, 23405, "roam", "--sim"), ex.submit(verify, 23406, "roam_on", "--sim"), ex.submit(verify, 23407, "limited", "--sim"),
-                 ex.submit(verify, 23408, "roam_zero", "--sim"), ex.submit(verify, 23409, "roam_sticky", "--sim")]
-            cls.ro, cls.full, cls.liar, cls.lim, cls.sim, cls.sim_on, cls.sim_none, cls.sim_zero, cls.sim_sticky = [x.result() for x in f]
+                 ex.submit(verify, 23408, "roam_zero", "--sim"), ex.submit(verify, 23409, "roam_sticky", "--sim"),
+                 ex.submit(verify, 23410, "", "--write", "--disrupt", "--wifi", "--scan", "--sms-to", "+60111111111", lang="en"), ex.submit(verify, 23411, "roam_zero", "--sim", lang="en")]
+            cls.ro, cls.full, cls.liar, cls.lim, cls.sim, cls.sim_on, cls.sim_none, cls.sim_zero, cls.sim_sticky, cls.en, cls.en_sim = [x.result() for x in f]
 
     def test_read_only_changes_nothing(self):
         r, res, text, old, now, *_, calls = self.ro
@@ -93,8 +94,16 @@ class V(unittest.TestCase):
         self.assertIn("nwinfo_reset_band_cell_setting", json.dumps(calls))
         self.assertEqual(now["netinfo"], old["netinfo"]); self.assertEqual(res["设置已恢复"], "通过")
 
+    def test_english_output_is_complete(self):
+        for run, zh in ((self.en, self.full), (self.en_sim, self.sim_zero)):
+            for text in (run[0].stdout + run[0].stderr, run[2]):
+                self.assertEqual(re.findall(r".*[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef].*", text), [])
+            same = {"Passed": "通过", "Passed (wrote the same value)": "同值写回通过", "Not in firmware": "固件没有", "Failed": "失败", "Not tested": "没测"}
+            self.assertEqual([same[v] for v in run[1].values()], list(zh[1].values()), run[0].stdout)    # 只是换了语言，结果要一样
+        self.assertEqual(self.en[1]["Lock a 4G cell"], "Failed"); self.assertIn("PCI 186, channel 2850, RSRP -96 to -96 dBm (the router reports 0, so the value comes from AT+CESQ)", self.en_sim[2])
+
     def test_report_has_no_private_data(self):
-        for run in (self.ro, self.full, self.lim, self.sim):
+        for run in (self.ro, self.full, self.lim, self.sim, self.en):
             for s in SECRET:
                 self.assertNotIn(s, run[2])
 

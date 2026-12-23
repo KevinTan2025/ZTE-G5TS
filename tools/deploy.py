@@ -15,7 +15,21 @@ install 会先自动备份到电脑，备份校验不对就不安装；新后台
 import argparse, gzip, hashlib, io, os, pathlib, re, subprocess, sys, tarfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from panel import HOST, Panel, ask_password
+from panel import HOST, LANG, Panel, ask_password, tr, tr_err
+
+DOC = """Install the panel on a G5TS. Run it on a computer that can reach the router. Standard library only.
+
+  install   install or update: goes to /etc/adv, port 2333, starts at boot; keeps the password, TTL, tasks and startup script
+  backup    only back up: saves /etc/adv, /etc/rc.local and the factory settings in /etc/config to this computer
+  restore   restore all of /etc/adv from a backup on this computer (--from FILE)
+
+install backs up to this computer first and stops if the backup does not verify. If the new panel does not open, the previous files are put back.
+Backups contain the panel password and WiFi passwords. They go to ~/G5TS-backups, outside the repository. Do not share them.
+
+Example: G5TS_PW='factory admin password' python3 tools/deploy.py install --poc '/path/to/zte-g5ts-poc'
+
+--poc is the folder that contains rootctl.py. Every run ends with rootctl.py restore and a check that the temporary root access is closed.
+"""
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "panel"
 FILES = {"advd.pl": 0o700, "start.sh": 0o700, "ttl.sh": 0o700, "www/index.html": 0o600,
@@ -145,7 +159,7 @@ def build(mode, root="", files=None):
             lines = "\n".join(packed[i:i + 4000] for i in range(0, len(packed), 4000))
             # 用 perl 解码，因为它一定存在；busybox 不一定带 base64
             out.append(f"perl -ne 's/\\s//g; print pack(\"H*\", $_)' <<'EOF_ADV2' | gunzip -c >\"$N/{name}\"\n{lines}\nEOF_ADV2\n"
-                       f"[ \"$(md5sum <\"$N/{name}\" | cut -c1-32)\" = {hashlib.md5(data).hexdigest()} ] || die \"{name} 传输后校验不符，没有改动\"\n"
+                       f"[ \"$(md5sum <\"$N/{name}\" | cut -c1-32)\" = {hashlib.md5(data).hexdigest()} ] || die \"传输后校验不符，没有改动：{name}\"\n"
                        f"chmod {perm:o} \"$N/{name}\"\n")
     out.append(STEPS[mode])
     return "".join(out).lstrip()
@@ -157,17 +171,17 @@ def rootctl(poc, cmd, script=None):
         r = subprocess.run([sys.executable, "rootctl.py", cmd], cwd=poc, env=env, input=script, capture_output=True, text=True, timeout=150)
         return r.returncode, r.stdout + r.stderr
     except subprocess.TimeoutExpired:
-        return 1, "rootctl.py 超过 150 秒没有结束"
+        return 1, tr("rootctl.py 超过 150 秒没有结束")
 
 
 def read_dump(out, name):
     """从输出里取出一份备份，返回 [(类型, 权限, 时间, 路径, 内容)]；不完整就抛 ValueError。"""
     m = re.search(rf"ADV2B {name} ([0-9a-f]{{32}})\s(.*?)ADV2B end", out, re.S)
     if not m:
-        raise ValueError("路由器没有传回完整的内容")
+        raise ValueError(tr("路由器没有传回完整的内容"))
     raw = bytes.fromhex("".join(m[2].split()))
     if hashlib.md5(raw).hexdigest() != m[1]:
-        raise ValueError("传输后校验不符")
+        raise ValueError(tr("传输后校验不符"))
     if raw[:2] == b"\x1f\x8b":
         raw = gzip.decompress(raw)
     items, i = [], 0
@@ -176,7 +190,7 @@ def read_dump(out, name):
         t, perm, mtime, plen, size = raw[i:j].decode().split()
         a = j + 1 + int(plen); b = a + int(size)
         if b > len(raw):
-            raise ValueError("内容被截断")
+            raise ValueError(tr("内容被截断"))
         items.append((t, int(perm, 8), int(mtime), raw[j + 1:a].decode("utf-8", "surrogateescape"), raw[a:b])); i = b
     return items
 
@@ -191,14 +205,14 @@ def save_backup(out, folder):
             need |= {"/etc/adv/" + n for n in ("advd.pl", "start.sh", "password", "www/index.html")}
         lost = need - got
         if lost:
-            raise ValueError("缺少 " + "，".join(sorted(lost)))
+            raise ValueError(tr("缺少 {0}", tr("、").join(sorted(lost))))
     except ValueError as e:
-        print(f"备份没有成功：{e}")
+        print(tr("备份没有成功：{0}", e))
         return None
     try:
         items += read_dump(out, "config")
     except ValueError as e:
-        print(f"提醒：后台文件已取回，但原厂设置 /etc/config 没有备份成功：{e}")
+        print(tr("提醒：后台文件已取回，但原厂设置 /etc/config 没有备份成功：{0}", e))
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     stamp, n = time.strftime("g5ts-%Y%m%d-%H%M%S"), 1
     path = folder / f"{stamp}.tar.gz"
@@ -216,9 +230,9 @@ def save_backup(out, folder):
         back = {"/" + m.name: tar.extractfile(m).read() for m in tar if m.isfile()}
     want = {p: d for t, _, _, p, d in items if t == "f"}
     if back != want:
-        print("备份没有成功：写到电脑上的文件和路由器上的不一致")
+        print(tr("备份没有成功：写到电脑上的文件和路由器上的不一致"))
         return None
-    print(f"已备份 {len(want)} 个文件到 {path}，逐个校验一致")
+    print(tr("已备份 {0} 个文件到 {1}，逐个校验一致", len(want), path))
     return path
 
 
@@ -228,7 +242,7 @@ def load_backup(path):
         files = {m.name[len("etc/adv/"):]: (m.mode & 0o777, tar.extractfile(m).read()) for m in tar if m.isfile() and m.name.startswith("etc/adv/")}
     bad = [n for n in files if not re.fullmatch(r"[\w.+-]+(/[\w.+-]+)*", n) or ".." in n.split("/")]
     if bad or not {"advd.pl", "start.sh", "password"} <= set(files):
-        sys.exit("这个备份不能用来还原：" + ("有不正常的文件名 " + "，".join(bad) if bad else "缺少必要的文件"))
+        sys.exit(tr("这个备份不能用来还原，有不正常的文件名：{0}", tr("、").join(bad)) if bad else tr("这个备份不能用来还原，缺少必要的文件"))
     return files
 
 
@@ -243,11 +257,11 @@ def wait_panel(ours=True):
 
 
 def clean_up(poc):
-    print("正在关闭临时 root 入口")
+    print(tr("正在关闭临时 root 入口"))
     rootctl(poc, "restore")
     _, st = rootctl(poc, "status")
     clean = "armed: False" in st
-    print("临时 root 入口已关闭" if clean else f"警告：不能确认临时 root 入口已关闭，请手动运行 rootctl.py restore 和 status。\n{st[-800:]}")
+    print(tr("临时 root 入口已关闭") if clean else tr("警告：不能确认临时 root 入口已关闭，请手动运行 rootctl.py restore 和 status。") + "\n" + st[-800:])
     return clean
 
 
@@ -256,9 +270,9 @@ def run(poc, mode, backup_dir=None, files=None):
     done, root = False, os.environ.get("ADV2_TEST_ROOT", "")
     try:
         if backup_dir:
-            print("正在把路由器上现有的文件备份到这台电脑")
+            print(tr("正在把路由器上现有的文件备份到这台电脑"))
             if not save_backup(rootctl(poc, "root", build("backup", root))[1], backup_dir):
-                print("没有安装，路由器上的文件没有改动")
+                print(tr("没有安装，路由器上的文件没有改动"))
                 return False, clean_up(poc)
             if mode == "backup":
                 return True, clean_up(poc)
@@ -266,7 +280,8 @@ def run(poc, mode, backup_dir=None, files=None):
         done = "ADV2 DONE" in out
         if not done:
             err = [l for l in out.splitlines() if "ADV2 ERROR" in l]
-            print("路由器上的脚本没有成功：" + (err[0].split("ERROR ", 1)[1] if err else f"返回 {rc}\n{out[-1500:]}"))
+            why = tr_err(err[0].split("ERROR ", 1)[1].strip()) if err else tr("返回 {0}", rc) + "\n" + out[-1500:]
+            print(tr("路由器上的脚本没有成功：{0}", why))
     except BaseException:
         clean_up(poc)
         raise
@@ -274,51 +289,51 @@ def run(poc, mode, backup_dir=None, files=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__ if LANG.startswith("zh") else DOC, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["install", "backup", "restore"])
-    ap.add_argument("--poc", required=True, type=pathlib.Path, help="放 rootctl.py 的目录")
-    ap.add_argument("--print-script", action="store_true", help="只打印要在路由器上执行的脚本，不连接路由器")
-    ap.add_argument("--backup-dir", type=pathlib.Path, default=pathlib.Path.home() / "G5TS-backups", help="备份放在电脑的哪个目录，默认 ~/G5TS-backups")
-    ap.add_argument("--from", dest="src", type=pathlib.Path, help="restore 用哪个备份文件")
+    ap.add_argument("--poc", required=True, type=pathlib.Path, help=tr("放 rootctl.py 的目录"))
+    ap.add_argument("--print-script", action="store_true", help=tr("只打印要在路由器上执行的脚本，不连接路由器"))
+    ap.add_argument("--backup-dir", type=pathlib.Path, default=pathlib.Path.home() / "G5TS-backups", help=tr("备份放在电脑的哪个目录，默认 ~/G5TS-backups"))
+    ap.add_argument("--from", dest="src", type=pathlib.Path, help=tr("restore 用哪个备份文件"))
     a = ap.parse_args()
     if (a.mode == "restore") != bool(a.src):
-        ap.error("restore 要用 --from 指定备份文件，其他操作不用")
+        ap.error(tr("restore 要用 --from 指定备份文件，其他操作不用"))
     files = load_backup(a.src) if a.src else None
     if a.print_script:
         return print(build(a.mode, "", files))
     if not (a.poc / "rootctl.py").is_file():
-        sys.exit(f"{a.poc} 里没有 rootctl.py")
+        sys.exit(tr("{0} 里没有 rootctl.py", a.poc))
     if not os.environ.get("G5TS_PW"):
-        sys.exit("请先设置 G5TS_PW（原厂后台的登录密码），rootctl.py 要用")
+        sys.exit(tr("请先设置 G5TS_PW（原厂后台的登录密码），rootctl.py 要用"))
     pw = ask_password() if a.mode == "install" else ""
     done, clean = run(a.poc, a.mode, None if a.mode == "restore" else a.backup_dir, files)
     if not done:
         sys.exit(1)
     if a.mode == "backup":
-        print("只做了备份，路由器上的文件没有改动")
+        print(tr("只做了备份，路由器上的文件没有改动"))
         sys.exit(0 if clean else 2)
 
     p = wait_panel(ours=a.mode == "install")
     if not p and a.mode == "restore":
-        sys.exit("文件已还原，但页面还没有打开，请过一会儿再看。还原前的文件留在路由器的 /etc/adv.old")
+        sys.exit(tr("文件已还原，但页面还没有打开，请过一会儿再看。还原前的文件留在路由器的 /etc/adv.old"))
     if not p:
-        print("新后台没有启动，正在换回安装前的文件")
+        print(tr("新后台没有启动，正在换回安装前的文件"))
         back, _ = run(a.poc, "undo")
-        sys.exit("没有换回去，请用 restore 还原刚才的备份" if not back else
-                 "已换回安装前的文件，页面能打开" if wait_panel(ours=False) else "已换回安装前的文件，2333 上没有页面")
+        sys.exit(tr("没有换回去，请用 restore 还原刚才的备份") if not back else
+                 tr("已换回安装前的文件，页面能打开") if wait_panel(ours=False) else tr("已换回安装前的文件，2333 上没有页面"))
     done, ok = run(a.poc, "finish")
     clean = clean and ok
-    print(f"{'已启动' if a.mode == 'install' else '已还原'}：{p.base}/" + ("" if done else "。旧文件没有删掉，留在路由器的 /etc/adv.old"))
+    print((tr("已启动：{0}/", p.base) if a.mode == "install" else tr("已还原：{0}/", p.base)) + ("" if done else tr("。旧文件没有删掉，留在路由器的 /etc/adv.old")))
     if a.mode == "install":
         login = p.login(pw)
         if not login.get("ok"):
-            sys.exit("页面能打开，但登录失败：" + login.get("error", ""))
+            sys.exit(tr("页面能打开，但登录失败：{0}", login.get("error", "")))
         caps = p.api("caps")
         if caps.get("entry") == 0:
             clean = False
-            print("警告：路由器上的 firewall.include 或 wan_ping_enable 没有回到原始值，请再运行一次 rootctl.py restore")
+            print(tr("警告：路由器上的 firewall.include 或 wan_ping_enable 没有回到原始值，请再运行一次 rootctl.py restore"))
         have = [c["have"] for c in caps.get("calls", {}).values()]
-        print(f"版本 {caps.get('version')}，登录正常，固件支持 {sum(have)} / {len(have)} 个接口。接着运行 tools/verify.py 做完整检查。")
+        print(tr("版本 {0}，登录正常，固件支持 {1} / {2} 个接口。接着运行 tools/verify.py 做完整检查。", caps.get("version"), sum(have), len(have)))
         p.api("logout")
     sys.exit(0 if clean else 2)
 

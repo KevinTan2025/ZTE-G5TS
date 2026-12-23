@@ -48,7 +48,7 @@ class Deploy(unittest.TestCase):
         fake = str(ROOT / "tests/fakebin")
         self.env = {**os.environ, "PATH": f"{self.r}/bin:{fake}:" + os.environ["PATH"], "ADV_PATH_PREFIX": fake, "ADV_ETC": str(self.a), "BUSYBOX": BUSYBOX,
                     "ADV_TMP": str(self.r / "tmp/adv"), "ADV_ZIMEI": str(self.r / "etc/zimei"), "ADV_ZIMEI_LOG": str(self.r / "tmp/zimei.log"),
-                    "FAKE_STATE": str(self.r / "state.json"), "FAKE_LAN_IP": "127.0.0.1", "ADV2_TEST_ROOT": str(self.r), "G5TS_PW": "x", "ADV_PW": "admin", "DEPLOY_MAX_WAIT": "6"}
+                    "FAKE_STATE": str(self.r / "state.json"), "FAKE_LAN_IP": "127.0.0.1", "ADV2_TEST_ROOT": str(self.r), "G5TS_PW": "x", "ADV_PW": "admin", "DEPLOY_MAX_WAIT": "6", "G5TS_LANG": "zh"}
         subprocess.run([BUSYBOX, "ash", self.a / "start.sh"], env=self.env, check=True)
         self.before = self.files()
         for _ in range(30):
@@ -99,7 +99,8 @@ class Deploy(unittest.TestCase):
     def test_first_install(self):
         subprocess.run(["pkill", "-9", "-f", f"tcpsvd .*{self.a}/advd.pl"], check=True); shutil.rmtree(self.a)
         self.assertIn("2333 上没有页面", self.dep("install", rc=1, FAKE_LAN_IP="203.0.113.1")); self.assertFalse(self.a.exists())    # 装不上时不留下东西
-        self.dep("install"); self.assertEqual((self.page(), self.leftovers(), self.boots()), ("new", [], (1, 1, 1)))
+        out = self.dep("install", G5TS_LANG="en"); self.assertEqual((self.page(), self.leftovers(), self.boots()), ("new", [], (1, 1, 1)))
+        self.assertIn("login works", out); self.assertNotRegex(out, "[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
         self.assertEqual(((self.a / "password").read_text(), (self.a / "password").stat().st_mode & 0o777), ("admin\n", 0o600))
 
     def test_backup_changes_nothing_and_restores_a_lost_panel(self):
@@ -123,6 +124,7 @@ class Deploy(unittest.TestCase):
 
     def test_corrupt_transfer_changes_nothing(self):
         self.assertIn("校验不符", self.dep("install", rc=1, CORRUPT="1"))
+        self.assertIn("the checksum did not match after the transfer, nothing was changed: advd.pl", self.dep("install", rc=1, CORRUPT="1", G5TS_LANG="en"))    # 路由器脚本只说中文，由工具翻译
         self.assertEqual((self.page(), self.files(), self.leftovers()), ("old page", self.before, []))
 
     def test_install_that_cannot_start_puts_the_old_panel_back(self):

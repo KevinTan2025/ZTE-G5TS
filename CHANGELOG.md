@@ -2,6 +2,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 变更
+- `deploy.py` 和 `verify.py` 的输出、报告和帮助有中文和英文，跟随电脑的系统语言，也可以用 `G5TS_LANG=zh` 或 `en` 指定。
+
+### 工程
+- 改动先攒在“未发布”，值得更新时才发版；Release 页面先写要不要更新，不再列工程改动。规则见 `CONTRIBUTING.md`。
+- 新增 `tests/check_text.py`：工具里有中文没走 `tr()`、没有英文或对照表多余时，测试会失败。
+
 ## [2.3.0] - 2026-12-23
 
 ### 新增
@@ -58,6 +67,7 @@
 - `tools/deploy.py`：安装前自动备份到电脑，安装、还原。
 - `tools/verify.py`：在真机上逐项验证，改过的设置都会恢复。
 
+[未发布]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.3.0...main
 [2.3.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.4...v2.2.0
 [2.1.4]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.3...v2.1.4

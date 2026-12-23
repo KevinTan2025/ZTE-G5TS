@@ -25,7 +25,7 @@ jobs:
           name="zte-g5ts-panel-$version"
           git archive --prefix="$name/" -o "$name.tar.gz" HEAD panel tools docs README.md README.zh-CN.md CHANGELOG.md LICENSE SECURITY.md
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
-          awk -v v="$version" '/^## \[/ { on = index($0, "## [" v "]") == 1; next } /^\[[0-9]/ { on = 0 } on' CHANGELOG.md > notes.md
+          tests/notes.sh "$version" > notes.md
       - name: 发布
         env:
           GH_TOKEN: ${{ github.token }}

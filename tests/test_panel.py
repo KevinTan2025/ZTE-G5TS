@@ -395,6 +395,9 @@ class Ui(unittest.TestCase):
     def test_logic(self):
         subprocess.run(["node", ROOT / "tests/ui_logic.js"], check=True)
 
+    def test_tools_text(self):
+        subprocess.run([sys.executable, ROOT / "tests/check_text.py"], check=True)
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:

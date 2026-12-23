@@ -99,6 +99,8 @@
 
 需要一台连着路由器的电脑（有 Python 3），以及能取得临时 root 的 `rootctl.py`。`rootctl.py` 不在这个仓库里。
 
+先下载并解压[最新发布版](https://github.com/KevinTan2025/ZTE-G5TS/releases/latest)，在那个文件夹里运行下面的命令。`main` 分支可能有还没发布的改动。每个版本的说明开头都会写要不要更新。
+
 **1. 安装。** 更新版本也用同一条命令，口令、TTL、定时任务和自启脚本都会保留。
 
 ```bash
@@ -119,6 +121,8 @@ G5TS_PW='原厂后台密码' python3 tools/deploy.py install --poc '/放 rootctl
 
 > [!WARNING]
 > 备份里有后台口令，也可能有 WiFi 密码，请不要上传或发给别人。`/etc/rc.local` 和 `/etc/config` 只备份，不会自动还原。
+
+工具的语言跟随电脑系统，也可以用 `G5TS_LANG=zh` 或 `G5TS_LANG=en` 指定。
 
 每次结束，工具都会执行 `rootctl.py restore`，并确认临时 root 入口已经关闭。
 
@@ -172,7 +176,7 @@ docs/                  功能对照表、截图、字体许可
 tests/run.sh
 ```
 
-稳定版在 `main`，每个版本都有 `v主版本.次版本.修订号` 的标签。分支、提交和发布的约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+做完的改动先攒在 `main`，再一起发布；除非有严重问题，最多每月一版。每个版本都有 `v主版本.次版本.修订号` 的标签。分支、提交和发布的约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## ⚠️ 已知限制
 

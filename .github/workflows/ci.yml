@@ -20,9 +20,10 @@ jobs:
         with:
           python-version: "3.9" # 工具承诺支持的最低版本
       - run: perl -Mstrict -Mwarnings -c panel/advd.pl
-      - run: for f in panel/*.sh panel/zimei/*.sh tests/check_version.sh; do sh -n "$f"; done
+      - run: for f in panel/*.sh panel/zimei/*.sh tests/*.sh; do sh -n "$f"; done
       - run: python -m compileall -q tools tests
       - run: node tests/ui_logic.js
+      - run: python tests/check_text.py
       - run: tests/check_version.sh
 
   test:

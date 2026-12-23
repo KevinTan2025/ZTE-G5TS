@@ -26,7 +26,7 @@ Hi, I'm **Kevin Tan**. I built this panel for my own ZTE G5TS. It shows signal a
 > **This has only been used on one G5TS (firmware `CDGI_MY_G5TSV1.0.0B05`), and some features have not been verified on real hardware.** See [feature status](docs/FEATURES.md) for each one. For your own device, go by the report from [`tools/verify.py`](tools/verify.py).
 
 > [!NOTE]
-> The panel is available in English and Chinese. The command-line tools and the linked docs are currently in Chinese only.
+> The panel and the command-line tools are in English and Chinese. The linked docs are currently in Chinese only.
 
 ## 🖼 Preview
 
@@ -102,6 +102,8 @@ For a feature-by-feature comparison with UFI-TOOLS, and the evidence and status 
 
 You need a computer with Python 3 connected to the router, and a `rootctl.py` that can get temporary root access. `rootctl.py` is not included in this repository.
 
+Download and unpack the [latest release](https://github.com/KevinTan2025/ZTE-G5TS/releases/latest), then run the commands in that folder. The `main` branch may contain changes that are not released yet. The first lines of each release say whether you need to update.
+
 **1. Install.** Use the same command to update. Your password, TTL, scheduled tasks and startup script are kept.
 
 ```bash
@@ -122,6 +124,8 @@ Before installing, the tool backs up `/etc/adv`, `/etc/rc.local` and the factory
 
 > [!WARNING]
 > Backups contain the panel password and may contain WiFi passwords. Do not upload or share them. `/etc/rc.local` and `/etc/config` are backed up but never restored automatically.
+
+The tools follow your computer's language. Set `G5TS_LANG=en` or `G5TS_LANG=zh` to choose one.
 
 Every run ends with `rootctl.py restore` and a check that the temporary root access is closed.
 
@@ -175,7 +179,7 @@ The tests run the real backend against simulated `ubus`, `uci` and `iptables` co
 tests/run.sh
 ```
 
-`main` is the stable branch, and every version has a `vMAJOR.MINOR.PATCH` tag. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commits and releases.
+Finished changes collect on `main` and are released together, at most once a month unless something serious needs fixing. Every version has a `vMAJOR.MINOR.PATCH` tag. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commits and releases.
 
 ## ⚠️ Known limits
 

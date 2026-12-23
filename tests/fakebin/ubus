@@ -157,7 +157,7 @@ M = {
     ("zwrt_zte_mdm.api", "get_sim_info"): ((), lambda a: {"sim_states": "sim ready", "pin_status": "0", "mdm_mcc": "502", "mdm_mnc": "19", "sim_iccid": "89600000000000000000"}),
     (RT, "router_get_status"): ((), lambda a: {"current_wan_status": "ipv4_ipv6_connected", "opms_wan_mode": "PPP"}),
     (RT, "router_lan_access_list"): ((), lambda a: {"lan_access_list_info": [{"ip_address": "192.168.0.2", "mac_address": "AA:BB:CC:DD:EE:FF", "hostname": S["host"], "interface_type": "Ethernet", "duration_time": 13745}]}),
-    (RT, "router_wireless_access_list"): (("start_id", "end_id"), lambda a: {"wireless_access_list_info": [{"ip_address": "192.168.0.3", "mac_address": "11:22:33:44:55:66", "hostname": "phone", "interface_type": "5G", "duration_time": 300}]}),
+    (RT, "router_wireless_access_list"): (("start_id", "end_id"), lambda a: {"wireless_access_list_info": [{"ip_address": "192.168.0.3", "mac_address": "11:22:33:44:55:66", "hostname": "demo-phone", "interface_type": "5G", "duration_time": 300}]}),
     (RT, "router_offline_list"): (("start_id", "end_id"), lambda a: {"offline_list_info": ""}),
     (RT, "router_modify_lan_hostname"): (("mac", "hostname"), lambda a: S.update(host=a["hostname"])),
     ("zwrt_wlan", "report"): ((), lambda a: S["wlan"]),
