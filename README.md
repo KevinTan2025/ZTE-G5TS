@@ -26,13 +26,13 @@ Hi, I'm **Kevin Tan**. I built this panel for my own ZTE G5TS. It shows signal a
 > **This has only been used on one G5TS (firmware `CDGI_MY_G5TSV1.0.0B05`), and some features have not been verified on real hardware.** See [feature status](docs/FEATURES.md) for each one. For your own device, go by the report from [`tools/verify.py`](tools/verify.py).
 
 > [!NOTE]
-> The panel, the command-line tools and the linked docs are currently in Chinese only.
+> The panel is available in English and Chinese. The command-line tools and the linked docs are currently in Chinese only.
 
 ## 🖼 Preview
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
-  <img src="docs/images/home-light.webp" alt="Status page">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-en-dark.webp">
+  <img src="docs/images/home-en-light.webp" alt="Status page">
 </picture>
 
 The picture on the status page follows the real state of the router. A stronger signal lights up more waves, a router with no network shows a single light, and dark mode turns the scene to night.
@@ -40,14 +40,14 @@ The picture on the status page follows the real state of the router. A stronger 
 <details>
 <summary><b>Band and cell locking</b></summary>
 
-![Band and cell locking](docs/images/lock.webp)
+![Band and cell locking](docs/images/lock-en.webp)
 
 </details>
 
 <details>
 <summary><b>On a phone</b></summary>
 
-![The panel on a phone](docs/images/mobile.webp)
+![The panel on a phone](docs/images/mobile-en.webp)
 
 </details>
 
@@ -91,6 +91,7 @@ Send, receive, mark as read and delete. Chinese text and long messages are suppo
 | Data usage | This month's usage, limit alerts, reset day and calibration |
 | Devices and WiFi | Online and offline devices, renaming, and an on/off switch for each WiFi band |
 | Memory and processes | Where memory goes, the largest processes and CPU temperature. The status page warns when free memory drops below 24 MB or writable storage is over 85% full |
+| Languages | English and Chinese. Follows your browser at first, with a switch in the top right corner |
 | Other | LAN speed test, night mode for the lights, logs, password change and a list of supported interfaces |
 
 **Every change is read back.** If the router reports success but the setting did not change, the page tells you so. Buttons for interfaces your firmware lacks are grayed out or hidden.
@@ -107,7 +108,7 @@ You need a computer with Python 3 connected to the router, and a `rootctl.py` th
 G5TS_PW='factory admin password' python3 tools/deploy.py install --poc '/folder/containing/rootctl.py'
 ```
 
-**2. Open `http://192.168.0.1:2333/`.** The password on a first install is `admin`. You can change it on the System page (系统).
+**2. Open `http://192.168.0.1:2333/`.** The password on a first install is `admin`. You can change it on the System page.
 
 **3. [Check your device](#-check-your-device)** to see which features your firmware supports.
 

@@ -4,13 +4,26 @@ const base = process.env.BASE, shots = process.env.SHOTS, tabs = ["home", "imei"
 const step = async (name, fn) => { const t = Date.now(); try { await fn(); console.log(`通过  ${name}  ${Date.now() - t}ms`); } catch (e) { console.log(`失败  ${name}\n${e.message.slice(0, 900)}`); process.exitCode = 1; } };
 (async () => {
   const browser = await chromium.launch(), errors = [];
-  const open = async (opt) => { const c = await browser.newContext({ viewport: { width: 1200, height: 900 }, ...opt }), p = await c.newPage(); p.setDefaultTimeout(20000); p.on("pageerror", e => errors.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/40[13]/.test(m.text())) errors.push(m.text()); }); p.on("dialog", d => { errors.push("弹窗 " + d.message()); d.dismiss(); }); return p; };
+  const open = async (opt) => { const c = await browser.newContext({ viewport: { width: 1200, height: 900 }, locale: "zh-CN", ...opt }), p = await c.newPage(); p.setDefaultTimeout(20000); p.on("pageerror", e => errors.push(e.message)); p.on("console", m => { if (m.type() === "error" && !/40[13]/.test(m.text())) errors.push(m.text()); }); p.on("dialog", d => { errors.push("弹窗 " + d.message()); d.dismiss(); }); return p; };
   const login = async (p, url = base, pw = "test-Pass-123") => { await p.goto(url); await p.fill("#pw", pw); await p.click("#loginForm button"); await p.waitForSelector("#tiles .tile"); };
   // 只缩短“每 3 秒查一次”的轮询间隔，其他计时不变
   const fast = p => p.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms) => st(f, ms === 3000 ? 40 : ms); });
   const go = (p, k) => p.click("#tab-" + k);
   const yes = p => p.click("#askY");
   const said = (p, t) => p.locator("#toast div", { hasText: t }).first().waitFor();
+
+  // 一种宽度下逐页检查：不横向滚动，锁定按钮不被裁掉，顶栏的按钮在同一行，没有没处理好的值。each 是每页另外要查的
+  const fits = async (p, w, each) => {
+    await p.setViewportSize({ width: w, height: 850 });
+    for (const k of tabs) {
+      await go(p, k); await p.waitForTimeout(120);
+      const o = await p.evaluate(() => { const bad = [...document.querySelectorAll("main *")].filter(e => e.offsetParent && !e.closest(".scroll,svg,.tip") && e.getBoundingClientRect().right > innerWidth + 1); return [document.documentElement.scrollWidth, innerWidth, bad.slice(0, 3).map(e => e.tagName + "#" + e.id + "." + e.className)]; });
+      assert(!/\[object|undefined|NaN|null/.test(await p.innerText("#app")), `${w}px ${k} 有没处理好的值`); assert(o[0] <= o[1] && !o[2].length, `${w}px ${k} ${JSON.stringify(o)}`);
+      if (k === "lock") assert(await p.evaluate(() => { const b = document.querySelector("#cells"), r = b.getBoundingClientRect(); return b.scrollWidth <= b.clientWidth + 1 && [...b.querySelectorAll("button")].every(e => e.getBoundingClientRect().right <= r.right + 1); }), `${w}px 锁定按钮被裁掉了`);
+      if (each) await each(k);
+    }
+    assert(await p.evaluate(() => { const y = s => { const r = document.querySelector(s).getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return Math.abs(y(".brand") - y("#logout")) < 4; }), `${w}px 顶栏换行了`);
+  };
 
   const flows = {
     async lock(p) {
@@ -70,7 +83,7 @@ const step = async (name, fn) => { const t = Date.now(); try { await fn(); conso
       await step("IMEI 直接显示在状态页", async () => { await go(p, "home"); await p.locator("#kvSys", { hasText: "004999010640000" }).waitFor(); assert.equal(await p.locator("#imeiBtn").count(), 0); });
       await step("自定义 IMEI 检查 Luhn，写入并读回", async () => { await go(p, "imei"); await p.locator("#kvImei", { hasText: "004999010640000" }).waitFor(); await p.fill("#imeiNew", "123456789012345"); await p.click("#imeiSave"); await said(p, "Luhn 校验失败"); await p.fill("#imeiNew", "490154203237518"); await p.click("#imeiSave"); await p.locator("#askB", { hasText: "490154203237518" }).waitFor(); await yes(p); await said(p, "IMEI 已写入：490154203237518"); await p.locator("#kvImei", { hasText: "490154203237518" }).waitFor(); assert.equal(await p.inputValue("#imeiNew"), ""); });
       await step("状态页的网络和设备信息", async () => { await go(p, "home"); const t = await p.locator("#t-home").innerText(); for (const x of ["已注册", "502-19", "10.0.0.2", "G5TSV1.0.0B05", "3511.2", "56 °C", "490154203237518"]) assert(t.includes(x), "没有显示 " + x); });
-      await step("各宽度下页面不横向滚动", async () => { for (const w of [360, 400, 700, 1200]) { await p.setViewportSize({ width: w, height: 850 }); for (const k of tabs) { await go(p, k); await p.waitForTimeout(120); const o = await p.evaluate(() => { const bad = [...document.querySelectorAll("main *")].filter(e => e.offsetParent && !e.closest(".scroll,svg,.tip") && e.getBoundingClientRect().right > innerWidth + 1); return [document.documentElement.scrollWidth, innerWidth, bad.slice(0, 3).map(e => e.tagName + "#" + e.id + "." + e.className)]; }); assert(!/\[object|undefined|NaN|null/.test(await p.innerText("#app")), `${w}px ${k} 有没处理好的值`); assert(o[0] <= o[1] && !o[2].length, `${w}px ${k} ${JSON.stringify(o)}`); if (k === "lock") assert(await p.evaluate(() => { const b = document.querySelector("#cells"), r = b.getBoundingClientRect(); return b.scrollWidth <= b.clientWidth + 1 && [...b.querySelectorAll("button")].every(e => e.getBoundingClientRect().right <= r.right + 1); }), `${w}px 锁定按钮被裁掉了`); } } });
+      await step("各宽度下页面不横向滚动", async () => { for (const w of [360, 400, 700, 1200]) await fits(p, w); });
     },
   };
   if (!shots) {
@@ -83,9 +96,31 @@ const step = async (name, fn) => { const t = Date.now(); try { await fn(); conso
     await step("驻着 4G 但 RSRP 报 0 时，仍显示载波并用 AT 补上信号", async () => { await p.locator("#heroP", { hasText: "-96 dBm" }).waitFor(); const t = await p.innerText("#t-home"); assert(t.includes("B7") && t.includes("PCI 186") && t.includes("移动数据是关的") && t.includes("国际漫游"), t); assert(!/NaN|undefined|null/.test(t)); await go(p, "lock"); assert((await p.innerText("#cells")).includes("2850")); });
     await step("国际漫游时，打开数据前要再确认一次", async () => { await go(p, "home"); const b = on => p.locator(`#swHome [data-sw="移动数据"][aria-checked=${on}]:not([aria-busy])`); await b(false).click(); await p.locator("#askT", { hasText: "国际漫游" }).waitFor(); await p.click("#askN"); await b(false).waitFor(); assert.equal(await p.evaluate(() => +S.wan.enable), 0); await b(false).click(); await yes(p); await b(true).waitFor(); await p.locator("#alerts", { hasText: "正在用国际漫游流量" }).waitFor(); await go(p, "net"); assert(await p.isVisible("#roamNote")); }); };
   const run = async (f, url) => { const p = await open(); await login(p, url); await f(p); };
-    await Promise.all([run(flows.sms), run(flows.tool), run(flows.lock), run(flows.net, process.env.NET), run(flows.layout), limited(), zero()]);
-  } else await Promise.all([["light", 1200], ["dark", 1200], ["light", 400], ["dark", 400]].map(async ([colorScheme, width]) => { const p = await open({ colorScheme, viewport: { width, height: 850 }, deviceScaleFactor: 2 }); await login(p); await p.selectOption("#rate", "2"); await p.waitForTimeout(13000); for (const k of tabs) { await go(p, k); await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${k}-${colorScheme}-${width}.png`, fullPage: true }); } }));
-  if (shots) { const p = await open({ deviceScaleFactor: 2, viewport: { width: 1200, height: 760 } }); await p.goto(process.env.LIMITED); await p.screenshot({ path: `${shots}/login.png` }); await login(p, process.env.LIMITED, "admin"); await p.waitForTimeout(3000); await p.screenshot({ path: `${shots}/limited.png` }); }
+  // 英文界面。CJK 只允许出现在用户自己的内容里：短信、运营商名、语言按钮
+  const english = async () => {
+    const p = await open({ locale: "en-US" }), CJK = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/, data = ["你好，测试", "示例运营商"];
+    const left = () => p.evaluate(() => { const out = [], w = document.createTreeWalker(document.body, 4, n => n.parentElement.closest("script,[data-lang]") ? 2 : 1); while (w.nextNode()) out.push(w.currentNode.data); document.querySelectorAll("body *:not([data-lang])").forEach(e => { for (const a of ["title", "aria-label", "placeholder", "data-new"]) if (e.hasAttribute(a)) out.push(e.getAttribute(a)); }); return out; }).then(l => l.map(t => data.reduce((x, d) => x.split(d).join(""), t)).filter(t => CJK.test(t)));
+    const clean = async where => assert.deepEqual(await left(), [], where);
+    await step("英文：按浏览器语言显示，登录提示也是英文", async () => { await p.goto(process.env.EN); await p.locator("#login h2", { hasText: "G5TS Advanced Panel" }).waitFor(); assert.deepEqual([await p.title(), await p.getAttribute("html", "lang")], ["G5TS Advanced Panel", "en"]); await p.fill("#pw", "nope"); await p.click("#loginForm button"); await p.locator("#loginErr", { hasText: "Wrong password" }).waitFor(); await clean("登录页"); });
+    await login(p, process.env.EN);
+    await step("英文：每一页都没有漏翻，也不横向滚动", async () => { await p.waitForTimeout(1500); for (const w of [1200, 360, 400]) await fits(p, w, async k => { await p.waitForTimeout(250); await clean(`${w}px ${k}`); }); await p.setViewportSize({ width: 1200, height: 900 }); });
+    await step("英文：对话框、提示和后端返回的错误", async () => {
+      await go(p, "tool"); await p.click("#ttlSet"); await p.locator("#ttlNow", { hasText: "On: IPv4 64, IPv6 64" }).waitFor(); await p.fill("#ttlVal", "999"); await p.click("#ttlSet"); await said(p, "That didn't work: The TTL must be from 1 to 255"); await p.fill("#termCmd", "false"); await p.press("#termCmd", "Enter"); await p.locator("#termOut", { hasText: "(exit code 1)" }).waitFor(); await clean("工具");
+      await go(p, "lock"); await p.uncheck("#guard"); await p.locator("#cells tr", { hasText: "112" }).locator("button").click(); await p.locator("#askB", { hasText: "5G n78, PCI 112, channel 634080. The router goes offline while it locks." }).waitFor(); await yes(p); await said(p, "The router has saved the cell lock"); await clean("锁小区"); await p.click("#cellOff"); await said(p, "No cell is locked now");
+      await go(p, "sys"); await p.uncheck("#tkDow input[value='0']"); await p.selectOption("#tkAct", "mode"); await p.click("#tkAdd"); const r = p.locator("#taskList tr", { hasText: "Mon, Tue, Wed, Thu, Fri, Sat" }); await r.waitFor(); await clean("任务"); await r.getByText("Delete").click(); await clean("删除任务"); await yes(p); await p.getByText("No tasks yet").waitFor();
+    });
+    await step("切换语言：留在原来的页、不用重新登录、记得住，没保存的内容会先问", async () => {
+      await go(p, "sms"); await p.fill("#smsText", "x"); await p.click(".bar [data-lang=zh]"); await p.locator("#askT", { hasText: "Switch language?" }).waitFor(); await p.click("#askN"); assert.equal(await p.inputValue("#smsText"), "x"); await p.fill("#smsText", "");
+      await p.click(".bar [data-lang=zh]"); await p.locator("#t-sms.on h2", { hasText: "发短信" }).waitFor(); assert.equal(await p.getAttribute("html", "lang"), "zh-CN"); assert(await p.isHidden(".bar [data-lang=zh]"));
+      await p.reload(); await p.locator("#tab-home", { hasText: "状态" }).waitFor(); await p.waitForSelector("#tiles .tile"); await p.click(".bar [data-lang=en]"); await p.locator("#tab-home", { hasText: "Status" }).waitFor(); });
+  };
+    await Promise.all([english(), run(flows.sms), run(flows.tool), run(flows.lock), run(flows.net, process.env.NET), run(flows.layout), limited(), zero()]);
+  } else for (const [locale, tag] of [["zh-CN", ""], ["en-US", "-en"]]) {
+    const timezoneId = "Etc/GMT" + (x => x < 0 ? x : "+" + x)(Math.min(12, new Date().getUTCHours() - 10));    // 截图里总是上午
+    const demo = p => tag && p.route("**/api", async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace(/\\u793a\\u4f8b\\u8fd0\\u8425\\u5546/gi, "Demo Mobile").replace(/4F60597DFF0C6D4B8BD5/gi, [..."Hi, test"].map(c => "00" + c.charCodeAt(0).toString(16)).join("")) }); });
+    await Promise.all([["light", 1200], ["dark", 1200], ["light", 400], ["dark", 400]].map(async ([colorScheme, width]) => { const p = await open({ locale, timezoneId, colorScheme, viewport: { width, height: 850 }, deviceScaleFactor: 2 }); await demo(p); await login(p); await p.selectOption("#rate", "2"); await p.waitForTimeout(13000); for (const k of tabs) { await go(p, k); await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${k}-${colorScheme}-${width}${tag}.png`, fullPage: true }); } }));
+    const p = await open({ locale, timezoneId, deviceScaleFactor: 2, viewport: { width: 1200, height: 760 } }); await demo(p); await p.goto(process.env.LIMITED); await p.screenshot({ path: `${shots}/login${tag}.png` }); await login(p, process.env.LIMITED, "admin"); await p.waitForTimeout(3000); await p.screenshot({ path: `${shots}/limited${tag}.png` });
+  }
   await step("没有脚本错误", async () => assert.deepEqual(errors, []));
   await browser.close();
 })();

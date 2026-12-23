@@ -10,7 +10,7 @@ body:
     attributes:
       label: 后台版本
       description: 在“系统”页可以看到
-      placeholder: 2.2.0
+      placeholder: 2.3.0
     validations:
       required: true
   - type: input

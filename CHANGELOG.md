@@ -2,6 +2,20 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.3.0] - 2026-12-23
+
+### 新增
+- **界面有中文和英文。** 第一次打开时跟随浏览器语言，之后用右上角或登录页的按钮切换，浏览器会记住。切换后留在原来的页，不用重新登录。
+- 路由器后端返回的错误提示也有英文。短信、设备名、WiFi 名和命令输出保持原样。
+
+### 变更
+- 状态页的“设备”改叫“路由器”，免得和“设备”页混淆。
+- 手机上“退出”按钮只显示图标，给语言按钮让位。
+- 主 README 改成英文，中文版在 `README.zh-CN.md`。
+
+### 工程
+- 新增 `tests/i18n.js`：有中文没走 `tr()`、没有英文、变量对不上或对照表多余时，测试会失败。
+
 ## [2.2.0] - 2026-12-23
 
 ### 修复
@@ -44,6 +58,7 @@
 - `tools/deploy.py`：安装前自动备份到电脑，安装、还原。
 - `tools/verify.py`：在真机上逐项验证，改过的设置都会恢复。
 
+[2.3.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.4...v2.2.0
 [2.1.4]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.1.3...v2.1.4
 [2.1.3]: https://github.com/KevinTan2025/ZTE-G5TS/compare/v2.0.0...v2.1.3

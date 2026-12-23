@@ -1,7 +1,7 @@
 // 测试 index.html 里 @pure-begin 到 @pure-end 之间的换算函数
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = fs.readFileSync(path.join(__dirname, "../panel/www/index.html"), "utf8").split("// @pure-begin")[1].split("// @pure-end")[0];
-const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade level operators hexOf unhex sig cesq noSig withSig cellsNow real roamOf wanUp wanText qos qciText simText atText memSplit luhnOk".split(" ");
+const names = "lteOf nrOf maskToBands bandsToMask listOf pairs lteCells nrCells regState smsEncode smsType smsText smsNumber smsDate smsNow bytes mbps grade level operators hexOf unhex sig cesq noSig withSig cellsNow real roamOf wanUp wanText qos qciText simText atText memSplit luhnOk tr trErr".split(" ");
 const f = new Function(src + `;return {${names}}`)(), eq = assert.deepStrictEqual;
 eq(f.maskToBands("0xa0080800d5"), [1, 3, 5, 7, 8, 20, 28, 38, 40]);
 eq(f.bandsToMask([1, 3, 5, 7, 8, 20, 28, 38, 40]), "687329509589");
@@ -42,4 +42,12 @@ eq(["sim ready", "sim pin", "sim puk"].map(f.simText), ["正常", "需要 PIN �
 const mm = { MemTotal: 278200, MemFree: 30100, Buffers: 19600, Cached: 66000, SReclaimable: 8000, Shmem: 400, SUnreclaim: 60000, KernelStack: 4000, PageTables: 3000, anon: 50000 }; eq(f.memSplit(mm).reduce((a, x) => a + x[1], 0), mm.MemTotal);
 eq(f.luhnOk("490154203237518"), true); eq(f.luhnOk("356938035643809"), true); eq(f.luhnOk("004999010640000"), true);
 eq(f.luhnOk("123456789012345"), false); eq(f.luhnOk("490154203237519"), false);
-console.log("ui logic ok");
+// ---- 中英双语
+const i18n = require("./i18n.js"), rep = i18n.check(), en = JSON.parse(fs.readFileSync(path.join(__dirname, "../panel/www/index.html"), "utf8").split('id="en">')[1].split("</script>")[0]);
+assert(!rep.bad.length, rep.bad.join("\n"));
+eq(i18n.strings('a = tr("甲"); // "乙"\nb = tr`丙${c ? "丁" : `x`}`; /["\'`]/.test(z); d = "戊\\n"').map(t => [t.key, t.ok]), [["甲", true], ["丁", false], ["x", false], ["丙{0}", true], ["戊\n", false]]);
+const g = new Function(src + `;EN = ${JSON.stringify(en)}; return {${names}}`)(), tr = g.tr;
+eq([g.grade(-87)[1], g.wanText({ connect_status: "ipv4_ipv6_connected" }), g.qciText(9), g.smsNumber("qk3vZ0m1Yb7Jw5x9P0aRrA8sT2uVwXyZ==")], ["Good", "Connected, IPv4 and IPv6", "9 (internet, lowest priority)", "(encrypted)"]);
+eq([tr`共 ${1} 条`, tr`共 ${0} 条`, tr`已注册到 ${"示例 {1}"}`, tr("没有这一句"), f.tr`共 ${1} 条`], ["1 message", "0 messages", "Registered on 示例 {1}", "没有这一句", "共 1 条"]);
+eq([g.trErr("口令不对"), g.trErr("缺少参数 on"), g.trErr("ttl.sh 返回 3：a\nb"), g.trErr("modem 写入未确认（返回 2）: ERROR"), g.trErr("modem 写入未确认: x"), g.trErr("无法保存 /etc/zimei/imei"), g.trErr("别的"), f.trErr("口令不对")], ["Wrong password", "Missing argument on", "ttl.sh returned 3: a\nb", "The modem did not confirm the write (exit code 2): ERROR", "The modem did not confirm the write: x", "/etc/zimei/imei can't be saved", "别的", "口令不对"]);
+console.log(`ui logic ok，英文 ${rep.count} 条`);
